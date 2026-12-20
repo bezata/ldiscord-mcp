@@ -1,0 +1,43 @@
+# Testing ldiscord-mcp
+
+Run checks from a clean source checkout with Node.js 24 or newer and Bun 1.4.5. Keep personal settings outside the checkout. CI runs on Linux with Node 24 and macOS with Node 26.
+
+## Before a pull request
+
+```sh
+bun install --frozen-lockfile
+bun run check
+bun run smoke
+bun run inventory
+git diff --exit-code -- docs
+bun run verify:package
+```
+
+| Check | Evidence |
+| --- | --- |
+| `bun run check` | Strict type checking, linting, compilation and tests. Simulated Discord sockets, OAuth, SDK calls and credentials let the suite exercise success and failure cases without a Discord account. |
+| `bun run test:compat` | Focused transport checks including Streamable HTTP on loopback. |
+| `bun run smoke` | A client launches the compiled stdio server, lists tools and checks local operations without requesting Discord access. |
+| `bun run inventory` | Regenerates tool documentation. Review and commit intended changes. CI checks for drift. |
+| `bun run verify:package` | Builds and packs the npm archive, checks its contents and tests a clean installation. Dependency installation uses the network. |
+| `bun run benchmark` | Measures a local server under controlled conditions. See [performance](PERFORMANCE.md) for scope and limitations. |
+
+The suite checks both DM and server channel selection, time windows, blocked messages, consent failures and listener cleanup. macOS runs the local DM approval tests. Linux skips cases that require the macOS approval path. The packaged client still needs an eligible Discord app, a signed-in desktop client and the appropriate grants for real conversations.
+
+## Temporary Codex check
+
+With a previously approved test account and no saved or manual selection, run `node dist/cli.js codex` after building. Choose a test server and text channel by name. Ask Codex to verify that `channels_list` returns exactly one match, call `channel_history` with a limit of one, and check the last hour with `channels_activity`. Report only coverage, counts and whether text was present. Quit the process. Check the ordinary client still has its original selection. This check covers desktop snapshots only. It provides no evidence of alert delivery or write access.
+
+## Live checks for an authorized account
+
+Use a test account and conversations approved for the connected AI client. Keep test results to counts and status, especially when filing a [compatibility report](https://github.com/bezata/ldiscord-mcp/issues/new?template=client-compatibility.yml).
+
+1. Run `bun run doctor` with Discord desktop open. A successful handshake establishes local connectivity only.
+2. Run `bun run setup` only if you intend to save the selection and a login. Choose a test DM and a server text channel. Restart your client. Confirm `channels_list` shows the intended scope. Check `channel_history` on each. An empty result leaves text visibility unverified.
+3. Compare `channels_activity` using a narrow window with an incoming message you can see in the current snapshot. A partial snapshot can omit older posts.
+4. For a separate notification test, review [the permission and retention model](../README.md#read-new-discord-notifications). Run `node dist/cli.js alerts-login` only when saving this additional grant is intended. Start `channels_watch` for a selected conversation with `notifications` set to `true`. Have an authorized tester trigger a fresh eligible alert while the watch is active. Verify that `notifications_read` returns the expected sender, channel, text and receipt time. Confirm content from outside the selection remains absent.
+5. Stop the watch and verify its count returns to zero. If the notification grant was for testing only, remove it with `node dist/cli.js alerts-logout`. See [security and cleanup](SECURITY.md) before removing any ordinary login or saved selections.
+
+Record handshake, authorization, subscription acknowledgement and actual delivery separately. A connected watch with no delivered alerts leaves delivery unverified. No write to a Discord conversation is required for release CI.
+
+See [release preparation](RELEASING.md) for archive verification and the separate publication process.

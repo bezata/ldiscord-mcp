@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bezata/ldiscord-mcp",
+  "title": "ldiscord-mcp",
+  "description": "Search selected Discord channels and one-to-one DMs, review live alerts and draft replies.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/bezata/ldiscord-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/bezata/ldiscord-mcp",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org/",
+      "identifier": "ldiscord-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "stdio", "valueHint": "command" }
+      ]
+    }
+  ]
+}

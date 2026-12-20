@@ -1,0 +1,11 @@
+version: 1
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |
+    () => ({
+      command: 'npx',
+      args: ['-y', 'ldiscord-mcp@0.1.0', 'stdio']
+    })

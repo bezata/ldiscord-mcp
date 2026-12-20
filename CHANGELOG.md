@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0 (release candidate)
+
+- Temporary Codex launcher for one previously approved desktop chat. Resolve a server channel by name or supply a conversation link without saving a profile or login.
+- Guided setup for Codex and Claude Code, with a terminal menu and separate consent for alerts.
+- Search selected Discord desktop conversations by name, keyword and time. Inspect recent authors, watch incoming messages and review alerts collected in the current session.
+- Optional Social SDK features for eligible accounts. Each write requires local approval on macOS.
+- Local stdio and authenticated loopback HTTP, three prompt templates, a generated tool reference and a reproducible idle benchmark.
+- Compatible with the earlier `dc-mcp` launcher, profile location and credential entries. Keep just one registration per client.

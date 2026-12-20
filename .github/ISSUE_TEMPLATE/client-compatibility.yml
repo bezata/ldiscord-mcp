@@ -1,0 +1,59 @@
+name: Client compatibility report
+description: Report a problem with setup, a tool, subscriptions or a client.
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use invented names and IDs. Keep account details, private messages, OAuth grants, configuration files, logs and screenshots out of public issues. Report security concerns privately.
+  - type: input
+    id: version
+    attributes:
+      label: ldiscord-mcp version
+      description: Run `ldiscord-mcp --version` or give the commit if building from source.
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client, OS and runtime versions
+      placeholder: "Codex or Claude, macOS or Linux, Node version, Bun version for HTTP"
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Connection
+      options:
+        - stdio
+        - Streamable HTTP on loopback
+        - CLI setup or doctor
+        - Desktop bundle
+        - Unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Discord integration
+      options:
+        - Desktop RPC
+        - Desktop notification watch
+        - Optional Social SDK
+        - None or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal steps and expected result
+      description: Use synthetic inputs. Include the tool name, time window and listener state when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed result
+      description: Summarize the result or provide a redacted error. For alerts, indicate whether Discord showed a new alert during the watch.
+    validations:
+      required: true

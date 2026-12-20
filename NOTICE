@@ -1,0 +1,11 @@
+ldiscord-mcp
+Copyright 2026 Behzat Can Acele
+
+The npm distribution includes the unmodified English Emojibase JSON file
+from emoji-picker-element-data v1.9.0 by Nolan Lawson, Apache License 2.0.
+https://github.com/nolanlawson/emoji-picker-element-data
+Data source: https://github.com/milesj/emojibase
+
+Discord and its marks belong to Discord Inc. This independent project is
+not affiliated with or endorsed by Discord. The Discord Social SDK binary
+is not distributed with this package.

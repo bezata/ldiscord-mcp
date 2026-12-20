@@ -1,0 +1,115 @@
+{
+  "name": "ldiscord-mcp",
+  "version": "0.1.0",
+  "description": "Lightweight personal Discord MCP for Codex and Claude. Search selected channels and DMs, follow live alerts, and draft replies.",
+  "type": "module",
+  "mcpName": "io.github.bezata/ldiscord-mcp",
+  "mcp": {
+    "protocolVersion": "2026-07-28"
+  },
+  "keywords": [
+    "discord",
+    "mcp",
+    "model-context-protocol",
+    "desktop",
+    "rpc",
+    "claude",
+    "codex",
+    "notifications",
+    "stdio",
+    "typescript"
+  ],
+  "author": "Behzat Can Acele",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/bezata/ldiscord-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bezata/ldiscord-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bezata/ldiscord-mcp/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ldiscord-mcp": "dist/cli.js",
+    "ldiscord-mcp-http": "dist/server/http.js",
+    "dc-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/data/emojis.json",
+    "manifest.json",
+    "server.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md",
+    "docs/README.md",
+    "docs/ENVIRONMENT.md",
+    "docs/SECURITY.md",
+    "docs/TESTING.md",
+    "docs/RELEASING.md",
+    "docs/PERFORMANCE.md",
+    "docs/examples.md",
+    "docs/personal-dms.md",
+    "docs/architecture.md",
+    "docs/tool-inventory.json",
+    "docs/tools.md",
+    "skills/README.md",
+    "skills/discord-catch-up/SKILL.md",
+    "skills/discord-review-alerts/SKILL.md",
+    "skills/discord-draft-reply/SKILL.md",
+    ".env.dm.example"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/build-assets.ts",
+    "bundle": "bun run build && npm pack --ignore-scripts",
+    "setup": "bun install --frozen-lockfile && bun run build && node dist/server/setup.js",
+    "doctor": "bun run build && node dist/server/setup.js --check",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server/stdio.js",
+    "test": "bun run build && node --test tests/*.test.ts",
+    "smoke": "bun run build && node scripts/smoke.ts",
+    "smoke:dm": "bun run build && node scripts/smoke.ts --dm",
+    "lint": "biome check src tests scripts",
+    "format": "biome check --write src tests scripts",
+    "check": "bun run typecheck && bun run lint && bun run test",
+    "dev:stdio": "bun src/server/stdio.ts",
+    "dev:http": "bun src/server/http.ts",
+    "start:http": "bun dist/server/http.js",
+    "inventory": "bun src/server/generate-tool-inventory.ts",
+    "start:dm": "DISCORD_MODE=dm node dist/server/stdio.js",
+    "dm:login": "bun run build && node dist/server/dm-auth.js login",
+    "dm:logout": "bun run build && node dist/server/dm-auth.js logout",
+    "channels:login": "bun run build && node dist/server/channel-auth.js login",
+    "channels:linked": "bun run build && node dist/server/channel-auth.js linked",
+    "channels:logout": "bun run build && node dist/server/channel-auth.js logout",
+    "smoke:channels": "bun run build && node scripts/smoke.ts --channels",
+    "bundle:mcpb": "bun run build && node scripts/verify-package.ts --mcpb",
+    "verify:package": "node scripts/verify-package.ts",
+    "badges:live": "node scripts/live-badges.ts",
+    "benchmark": "bun run build && node scripts/benchmark.ts",
+    "prepack": "bun run build",
+    "prepublishOnly": "bun run check && bun run verify:package",
+    "test:compat": "bun run build && node --test tests/transport-compatibility.test.ts tests/http.test.ts"
+  },
+  "dependencies": {
+    "@discordkit/native": "0.4.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "emoji-picker-element-data": "1.9.0"
+  }
+}
