@@ -26,7 +26,9 @@ const fake: typeof globalThis.fetch = Object.assign(
           .digest("base64url");
         assert.equal(challenge, readFileSync(process.env.TEST_CHALLENGE ?? "", "utf8"));
       }
-      const alerts = process.env.TEST_SCENARIO?.startsWith("alerts-");
+      const alerts =
+        process.env.TEST_SCENARIO?.startsWith("alerts-") ||
+        process.env.TEST_SCENARIO?.startsWith("index-");
       return json({
         access_token: alerts ? "fixture-alert-token" : "fixture-token",
         refresh_token: "fixture-refresh",

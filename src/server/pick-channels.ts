@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { DesktopProfile } from "../config/desktop-profile.ts";
+import { channelLinks, type DesktopProfile } from "../config/desktop-profile.ts";
+import { type Candidate, dmCandidate, rememberCandidate } from "../domain/dm-candidate.ts";
 import type { DesktopIpc } from "../lib/desktop-ipc.ts";
 import { ToolError } from "../lib/errors.ts";
 import { id } from "../schema/primitives.ts";
@@ -7,24 +8,6 @@ import { ui } from "./terminal.ts";
 
 const server = z.object({ id, name: z.string() });
 const room = server.extend({ type: z.int() });
-const direct = z.object({ id, type: z.literal(1), name: z.string().nullish(), guild_id: id.nullish() });
-const notice = z.object({
-  channel_id: id,
-  guild_id: id.nullish(),
-  message: z.object({
-    author: z.object({
-      id,
-      username: z.string(),
-      global_name: z.string().nullish(),
-      bot: z.boolean().optional(),
-      system: z.boolean().optional(),
-    }),
-    webhook_id: id.nullish(),
-    channel_id: id.optional(),
-    guild_id: id.nullish(),
-    blocked: z.boolean().optional(),
-  }),
-});
 type Selection = DesktopProfile["channels"];
 type Ask = (question: string) => Promise<string>;
 
@@ -38,37 +21,21 @@ export async function pickChannels(
   previous: Selection,
   ask: Ask,
   print: (line: string) => void,
+  index?: { saved: Candidate[]; pending: Map<string, Candidate> },
 ): Promise<Selection> {
-  const candidates = new Map<string, string>();
+  const candidates = new Map<string, Candidate>();
   const selected = new Map(previous.map((c) => [c.channelId, c]));
+  for (const c of index?.saved ?? []) rememberCandidate(candidates, c);
   for (const c of previous)
     if (c.guildId === "@me")
-      candidates.set(c.channelId, c.name ?? c.peer?.username ?? "Saved direct message");
+      candidates.set(c.channelId, { channelId: c.channelId, displayName: c.name, ...c.peer });
   const savedCount = candidates.size;
   ipc.onDiscovery = (event, data) => {
-    if (candidates.size >= savedCount + 100) return;
-    if (event === "CHANNEL_CREATE") {
-      const c = direct.safeParse(data);
-      if (c.success && c.data.guild_id == null && !candidates.has(c.data.id))
-        candidates.set(c.data.id, c.data.name || "New direct message");
-    } else if (notifications) {
-      const n = notice.safeParse(data);
-      if (!n.success) return;
-      const { channel_id, guild_id, message } = n.data;
-      if (
-        guild_id != null ||
-        message.guild_id != null ||
-        message.blocked ||
-        message.webhook_id ||
-        message.author.bot ||
-        message.author.system ||
-        message.author.id === ownerId ||
-        (message.channel_id !== undefined && message.channel_id !== channel_id)
-      )
-        return;
-      if (!candidates.has(channel_id) || candidates.get(channel_id) === "New direct message")
-        candidates.set(channel_id, message.author.global_name?.trim() || message.author.username);
-    }
+    if (event === "NOTIFICATION_CREATE" && !notifications) return;
+    const row = dmCandidate(event, data, ownerId);
+    if (!row || (!candidates.has(row.channelId) && candidates.size >= savedCount + 100)) return;
+    rememberCandidate(candidates, row);
+    if (index) rememberCandidate(index.pending, row);
   };
   for (const event of ["CHANNEL_CREATE", "NOTIFICATION_CREATE"] as const) {
     if (event === "NOTIFICATION_CREATE" && !notifications) continue;
@@ -102,34 +69,58 @@ export async function pickChannels(
     guilds.forEach((g, i) => {
       print(ui.option(String(i + 1), label(g.name)));
     });
-    const dms = [...candidates].map(([id, name]) => ({ id, name }));
-    if (dms.length) print("\n  Direct messages");
+    const dms = [...candidates.values()]
+      .filter((c) => !c.conflict)
+      .map((c) => ({
+        id: c.channelId,
+        name: c.displayName || c.username || "New direct message",
+        username: c.username,
+        userId: c.userId,
+      }));
+    if (dms.length) print("\n  Direct messages and possible matches");
     dms.forEach((c, i) => {
       print(ui.option(`dm ${i + 1}`, `${label(c.name)} · …${c.id.slice(-6)}`));
     });
     if (!guilds.length && !dms.length)
       print(ui.hint("No chats found yet. Wait for a new DM or restart setup with a message link."));
     if (selected.size) print(ui.success(`${selected.size} selected. Type clear to start over.`));
+    if (index && !selected.size)
+      print(ui.hint("Enter starts discovery with no chats shared. You can also paste a Discord link."));
     const input = await ask(
-      `Server or DM  ·  Enter to ${selected.size ? "finish" : "refresh"}  ·  q to quit`,
+      `Server or DM  ·  Enter to ${selected.size || index ? "finish" : "refresh"}  ·  q to quit`,
     );
-    if (input === "refresh" || (!input && !selected.size)) continue;
+    if (input === "refresh" || (!input && !selected.size && !index)) continue;
     if (input === "cancel" || input === "q") throw new ToolError("Setup stopped. Nothing saved.");
     if (input === "clear") {
       selected.clear();
       continue;
     }
     if (input === "done" || !input) {
-      if (!selected.size) {
+      if (!selected.size && !index) {
         print(ui.hint("Select a chat before finishing."));
         continue;
       }
       return [...selected.values()];
     }
+    if (index && input.startsWith("https://")) {
+      for (const c of channelLinks(input)) add(c.guildId, c.channelId);
+      continue;
+    }
     if (/^dm /i.test(input)) {
-      const dm = pick(dms, input.slice(3).trim());
+      const query = input.slice(3).trim().toLowerCase();
+      const matches = dms.filter((c) =>
+        [c.name.toLowerCase(), c.username?.toLowerCase(), c.userId, c.id].includes(query),
+      );
+      const dm =
+        /^[1-9]\d*$/.test(query) && Number(query) <= dms.length
+          ? dms[Number(query) - 1]
+          : matches.length === 1
+            ? matches[0]
+            : undefined;
       if (dm) {
         add("@me", dm.id);
+        if (dm.userId)
+          selected.set(dm.id, { guildId: "@me", channelId: dm.id, peer: { userId: dm.userId } });
         print(ui.success(`Selected DM with ${label(dm.name)}`));
       } else print("No unique DM match. Choose a displayed DM number.");
       continue;

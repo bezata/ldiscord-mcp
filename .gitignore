@@ -12,6 +12,7 @@ outbox/
 discord-personal-mcp-*.tgz
 ldiscord-mcp-*.tgz
 *.mcpb
+dm-index.sqlite*
 *.log
 *.dylib
 *.dll

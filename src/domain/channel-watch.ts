@@ -6,6 +6,7 @@ import { ToolError } from "../lib/errors.ts";
 import type { notificationArgs, notificationItem, notificationResult } from "../schema/channels.ts";
 import { id } from "../schema/primitives.ts";
 import { cleanLabel } from "./conversation-index.ts";
+import type { DmDiscovery } from "./dm-discovery.ts";
 import { windowBounds } from "./time.ts";
 
 export const channelUri = "discord-mcp://channels/latest";
@@ -33,6 +34,7 @@ export class ChannelWatch {
   private state: "stopped" | "starting" | "listening" | "disconnected" = "stopped";
   private settings: Personal;
   private temporary?: TemporaryDesktop;
+  private discovery?: DmDiscovery;
   private latest = new Map<string, string>();
   private alerts?: Alerts;
   private selection: string[] = [];
@@ -41,16 +43,17 @@ export class ChannelWatch {
   private timer?: ReturnType<typeof setTimeout>;
   notify = () => {};
 
-  constructor(settings: Personal, temporary?: TemporaryDesktop) {
+  constructor(settings: Personal, temporary?: TemporaryDesktop, discovery?: DmDiscovery) {
     this.settings = settings;
     this.temporary = temporary;
+    this.discovery = discovery;
   }
 
   async read(target: Extract<ChannelTarget, { source: "rpc" }>, signal: AbortSignal) {
     if (this.temporary) return this.temporary.read(target, signal);
     const { readDesktop } = await import("../lib/desktop.ts");
     const active = this.selection.includes(target.channelId) ? this.active : undefined;
-    return readDesktop(this.settings, target, signal, active);
+    return readDesktop(this.settings, target, signal, active ?? this.discovery?.connection);
   }
 
   status() {

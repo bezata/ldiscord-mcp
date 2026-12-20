@@ -59,6 +59,7 @@ export function config(env: NodeJS.ProcessEnv) {
       libraryPath,
       read,
       write,
+      dmIndex: false,
       discovery: env.DISCORD_DM_DISCOVERY === "true",
       channels: targets(env),
       index: new Map<string, ConversationInfo>(),
@@ -115,6 +116,7 @@ export function loadConfig() {
     DISCORD_SOCIAL_OWNER_ID: saved.ownerId,
     DISCORD_RPC_CHANNELS: saved.channels.map((c) => `${c.guildId}/${c.channelId}`).join(","),
   });
+  configured.personal.dmIndex = saved.dmIndex === true;
   for (const { channelId, name, peer } of saved.channels)
     configured.personal.index.set(channelId, { name, peer });
   return configured;

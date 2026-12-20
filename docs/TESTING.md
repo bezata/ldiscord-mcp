@@ -24,6 +24,10 @@ bun run verify:package
 
 The suite checks both DM and server channel selection, time windows, blocked messages, consent failures and listener cleanup. macOS runs the local DM approval tests. Linux skips cases that require the macOS approval path. The packaged client still needs an eligible Discord app, a signed-in desktop client and the appropriate grants for real conversations.
 
+## Automatic DM discovery
+
+The socket tests exercise default setup, an empty selection, early notifications, duplicate IDs, conflicting senders, credential failures and restart lookup on both MCP protocol versions. For an authorized live check, choose default setup with zero chats, launch the stdio client and confirm `channels_list` reports `listening`. After an eligible incoming test alert, query the exact sender with `kind: "dm"`. Verify that the match count increases while the approved list stays empty. Restart the client and confirm the same match without a second alert. Select the DM in setup before testing any history. Keep the database and labels out of reports.
+
 ## Temporary Codex check
 
 With a previously approved test account and no saved or manual selection, run `node dist/cli.js codex` after building. Choose a test server and text channel by name. Ask Codex to verify that `channels_list` returns exactly one match, call `channel_history` with a limit of one, and check the last hour with `channels_activity`. Report only coverage, counts and whether text was present. Quit the process. Check the ordinary client still has its original selection. This check covers desktop snapshots only. It provides no evidence of alert delivery or write access.

@@ -15,6 +15,7 @@ export function listChannels(ctx: RequestContext, a: z.output<typeof channelList
   const { channels, index } = ctx.env.personal;
   const query = a.query?.toLowerCase();
   return {
+    dmDiscovery: ctx.discovery?.status(a.kind === "dm" ? query : undefined),
     channels: [...channels.values()].flatMap((target) => {
       if (a.kind && (a.kind === "dm") !== (target.guildId === "@me")) return [];
       const info = target.source === "rpc" ? index.get(target.channelId) : undefined;

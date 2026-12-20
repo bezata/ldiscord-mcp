@@ -96,14 +96,17 @@ async function run<T>(
   operation: (ipc: DesktopIpc, expiresAt: number) => Promise<T>,
   connected?: DesktopIpc,
 ) {
-  const alerts = mode === "alerts-login" || mode === "alerts-listen";
+  const alerts =
+    mode === "alerts-login" ||
+    mode === "alerts-listen" ||
+    (env.dmIndex && (mode === "read" || mode === "listen"));
   const interactive = mode === "setup" || mode === "notifications" || mode === "alerts-login";
   const needsNotices = alerts || mode === "notifications";
   const requested = needsNotices ? [...scopes, "rpc.notifications.read"] : scopes;
   const temporary = mode === "temporary";
   const store = temporary ? undefined : vault(env, alerts);
   let tokens = interactive ? undefined : await store?.load();
-  if (mode === "alerts-listen" && !tokens?.scopes.split(/\s+/).includes("rpc.notifications.read"))
+  if (alerts && !interactive && !tokens?.scopes.split(/\s+/).includes("rpc.notifications.read"))
     throw new ToolError("Notifications are off. Run ldiscord-mcp alerts-login outside MCP to opt in.");
   if (!tokens && !interactive && !temporary)
     throw new ToolError(
@@ -191,7 +194,11 @@ async function run<T>(
     if (save && !interactive && store) await store.save(tokens);
     signal.throwIfAborted();
     const result = await operation(ipc, Math.min(tokens.expiresAt, Date.parse(auth.expires)));
-    if (save && (mode === "setup" || mode === "alerts-login")) await store?.save(tokens);
+    if (save && (mode === "setup" || mode === "alerts-login")) {
+      if (ipc.closed || Math.min(tokens.expiresAt, Date.parse(auth.expires)) <= Date.now())
+        throw new ToolError("Discord access ended before setup finished. Try again.");
+      await store?.save(tokens);
+    }
     handedOff = mode === "listen" || mode === "alerts-listen" || temporary;
     return result;
   } finally {
@@ -210,7 +217,10 @@ async function subscribeAlerts(ipc: DesktopIpc, signal: AbortSignal) {
 }
 
 export async function loginAlerts(env: Personal) {
-  if (![...env.channels.values()].some((c) => c.source === "rpc") || !(await vault(env).load()))
+  if (
+    !env.dmIndex &&
+    (![...env.channels.values()].some((c) => c.source === "rpc") || !(await vault(env).load()))
+  )
     throw new ToolError("Run ldiscord-mcp setup and select desktop conversations first.");
   const signal = new AbortController().signal;
   await run(env, signal, "alerts-login", (ipc) => subscribeAlerts(ipc, signal));
@@ -407,7 +417,7 @@ export function temporaryReader(env: Personal, pick: Picker) {
 }
 export type TemporaryDesktop = ReturnType<typeof temporaryReader>;
 
-// Discovery never persists a notification grant. Only alerts-login can opt in.
+// The one-time picker never persists a notification grant.
 export async function discoverFromNotifications(env: Personal, picker: Picker, connected: DesktopIpc) {
   const signal = new AbortController().signal;
   return run(env, signal, "notifications", (ipc) => picker(ipc, signal), connected);
@@ -422,14 +432,18 @@ export async function verifySelection(
   return run(
     env,
     signal,
-    "setup",
+    env.dmIndex ? "alerts-login" : "setup",
     async (ipc) => {
       const channels = typeof selection === "function" ? await selection(ipc, signal) : selection;
-      if (!channels.length) throw new ToolError("No conversations selected.");
+      if (!channels.length && !env.dmIndex) throw new ToolError("No conversations selected.");
       let withText = 0;
       const verified: Selection = [];
       for (const target of channels) {
         const result = await snapshot(ipc, { ...target, source: "rpc" }, signal, env);
+        if (target.peer && target.peer.userId !== result.info.peer?.userId)
+          throw new ToolError(
+            "Could not verify the selected DM sender. Check the conversation link and try again.",
+          );
         verified.push({ guildId: target.guildId, channelId: target.channelId, ...result.info });
         if (result.rows.some((m) => m.content.length > 0)) withText++;
       }
@@ -496,4 +510,23 @@ export function listenDesktop(
       return { ipc, expiresAt };
     });
   });
+}
+
+// Startup uses a previously verified notification grant only. No message
+// snapshots or interactive authorization are needed for ID discovery.
+export function listenForDms(
+  env: Personal,
+  signal: AbortSignal,
+  receive: NonNullable<DesktopIpc["onDiscovery"]>,
+) {
+  return serial(() =>
+    run(env, signal, "alerts-listen", async (ipc, expiresAt) => {
+      ipc.onDiscovery = receive;
+      await subscribeAlerts(ipc, signal);
+      const ack = await ipc.request("SUBSCRIBE", {}, signal, "CHANNEL_CREATE");
+      if (!z.object({ evt: z.literal("CHANNEL_CREATE") }).safeParse(ack).success)
+        throw new ToolError("Discord did not confirm channel discovery.");
+      return { ipc, expiresAt };
+    }),
+  );
 }

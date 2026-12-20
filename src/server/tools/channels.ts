@@ -28,7 +28,7 @@ export const channelTools = [
     scope: "personal",
     external: false,
     description:
-      "Search the local index of approved conversations by channel name, DM display name, username or ID. Returns all matches. Labels may be stale or ambiguous. Use channelId for reads. No Discord request.",
+      "Search the local index of approved conversations by channel name, DM display name, username or ID. Returns all matches. Labels may be stale or ambiguous. Use channelId for reads. With automatic discovery, kind dm and an exact query also report how many unverified matches are available in local setup. They cannot be read until selected and verified.",
     inputSchema: channelListArgs,
     outputSchema: channelList,
     handler: listChannels,

@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { type TestContext, test } from "node:test";
 import { promisify } from "node:util";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -42,6 +43,8 @@ async function mockDiscord(t: TestContext, scenario = "ok") {
     "conflicting",
     "only-self",
     "alerts-dm",
+    "index-dm",
+    "index-mismatch",
   ].includes(scenario);
   const server = createServer((socket) => {
     let noticeScope = false;
@@ -86,6 +89,7 @@ async function mockDiscord(t: TestContext, scenario = "ok") {
             continue;
           }
           noticeScope =
+            scenario.startsWith("index-") ||
             scenario.startsWith("alerts-") ||
             (scenario === "dm-notice" && calls.filter((c) => c === "AUTHORIZE").length === 1);
           assert.deepEqual(args.scope, [
@@ -100,7 +104,7 @@ async function mockDiscord(t: TestContext, scenario = "ok") {
           reply({ code: "fixture-code" });
         } else if (cmd === "AUTHENTICATE") {
           if (args.access_token === "fixture-alert-token") {
-            assert(scenario.startsWith("alerts-"));
+            assert(scenario.startsWith("alerts-") || scenario.startsWith("index-"));
             noticeScope = scenario !== "alerts-denied";
           } else assert.equal(args.access_token, "fixture-token");
           socket.write(frame(1, { nonce: "stale", cmd: "GET_CHANNEL", data: { private: "hidden" } }));
@@ -141,10 +145,55 @@ async function mockDiscord(t: TestContext, scenario = "ok") {
           if (evt === "CHANNEL_CREATE") {
             assert.deepEqual(args, {});
             dispatch({ id: "204", type: 3, name: "hidden group" });
-            if (dm && scenario !== "dm-notice") dispatch({ id: "201", type: 1, name: "Contact" });
+            if (dm && scenario !== "dm-notice" && scenario !== "index-dm")
+              dispatch({ id: "201", type: 1, name: "Contact" });
           } else if (evt === "NOTIFICATION_CREATE") {
             assert(noticeScope);
             assert.deepEqual(args, {});
+            if (scenario.startsWith("index-")) {
+              const message = {
+                id: "801",
+                author: { id: "700", username: "contact", global_name: "Contact Name" },
+                content: "hidden-body",
+              };
+              const data = { channel_id: "201", message, body: "hidden-notice", title: "hidden-title" };
+              if (scenario === "index-bad-ack") {
+                dispatch(data);
+                reply({ evt: "MESSAGE_CREATE" });
+                continue;
+              }
+              if (scenario === "index-dm" && !calls.includes("AUTHORIZE")) {
+                dispatch(data);
+                dispatch({ ...data, channel_id: "205", guild_id: "100" });
+                dispatch({ ...data, channel_id: "206", message: { ...message, blocked: true } });
+                dispatch({ ...data, channel_id: "207", message: { ...message, channel_id: "208" } });
+                dispatch({ ...data, channel_id: "209", message: { ...message, author: { id: "600" } } });
+                dispatch({
+                  ...data,
+                  channel_id: "210",
+                  message: { ...message, author: { id: "701", bot: true } },
+                });
+                dispatch({ ...data, channel_id: "211", message: { ...message, guild_id: "100" } });
+                dispatch({ ...data, channel_id: "212", message: { ...message, webhook_id: "100" } });
+                dispatch({
+                  ...data,
+                  channel_id: "213",
+                  message: { ...message, author: { id: "701", system: true } },
+                });
+                dispatch({ ...data, channel_id: "214", message: { ...message, type: 7 } });
+                dispatch({ ...data, channel_id: "215" });
+                dispatch({ ...data, channel_id: "215", message: { ...message, author: { id: "701" } } });
+                setTimeout(() => dispatch(data), 20);
+              }
+              if (scenario === "index-setup") dispatch(data);
+              if (scenario === "index-mismatch")
+                dispatch({
+                  ...data,
+                  message: { ...message, author: { id: "701", username: "wrong-sender" } },
+                });
+              reply({ evt });
+              continue;
+            }
             if (scenario.startsWith("alerts-")) {
               if (scenario === "alerts-bad-ack") {
                 reply({ evt: "MESSAGE_CREATE" });
@@ -454,8 +503,9 @@ async function wizard(
   scenario = "ok",
   choice = "",
   links = "https://discord.com/channels/100/201",
+  reuse?: Awaited<ReturnType<typeof mockDiscord>>,
 ) {
-  const { calls, env } = await mockDiscord(t, scenario);
+  const { calls, env } = reuse ?? (await mockDiscord(t, scenario));
   const dir = env.XDG_RUNTIME_DIR;
   const profile = join(dir, "dc-mcp", "desktop.json");
   const log = join(dir, "operations");
@@ -856,8 +906,8 @@ test("operator login keeps credentials out of the vault on a rejected notificati
   assert.equal(await readFile(log, "utf8"), "");
 });
 
-async function indexedClient(t: TestContext, childEnv: Record<string, string>) {
-  const client = makeClient();
+async function indexedClient(t: TestContext, childEnv: Record<string, string>, legacy = false) {
+  const client = makeClient(legacy);
   t.after(async () => {
     await client.close();
   });
@@ -995,7 +1045,7 @@ test("an outgoing-only snapshot keeps an existing DM identity without inventing 
 });
 
 test("first-run Enter browses, a number selects, and Enter finishes without registration", async (t) => {
-  const r = await wizard(t, "ok", "", "\n1\n1\n");
+  const r = await wizard(t, "index-server", "", "\n1\n1\n");
   assert.equal(r.status, 0, r.output);
   assert.match(r.output, /Choose what your AI can read/);
   assert.match(r.output, /Connect your AI client/);
@@ -1208,4 +1258,139 @@ printf '%s' "$LDISCORD_SESSION" > "$HOME/choice"
   assert.deepEqual(JSON.parse(await readFile(join(dir, "choice"), "utf8")), { link });
   assert.equal(calls.length, 0);
   await assert.rejects(stat(join(dir, "dc-mcp", "desktop.json")), { code: "ENOENT" });
+});
+
+function discoveryRows(dir: string) {
+  const db = new DatabaseSync(join(dir, "dc-mcp", "dm-index.sqlite"), { readOnly: true });
+  try {
+    return db
+      .prepare("SELECT * FROM dm_candidates WHERE conflict = 0 ORDER BY channel_id")
+      .all()
+      .map((row) => ({ ...row }));
+  } finally {
+    db.close();
+  }
+}
+test("default setup explains why quiet DMs are missing and saves only candidate metadata", async (t) => {
+  const result = await wizard(t, "index-setup", "", "\n");
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /Discord RPC cannot list existing DMs/);
+  assert.match(result.output, /DM discovery will start/);
+  assert.doesNotMatch(result.output, /hidden-/);
+  assert.match(result.operations, /saveAlerts/);
+  assert.doesNotMatch(result.operations, /saveRpc/);
+  assert(!result.calls.includes("GET_CHANNEL"));
+  assert.deepEqual(JSON.parse(await readFile(result.profile, "utf8")), {
+    appId: "500",
+    ownerId: "600",
+    channels: [],
+    dmIndex: true,
+  });
+  const dir = result.childEnv.HOME;
+  const path = join(dir, "dc-mcp", "dm-index.sqlite");
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  assert.deepEqual(discoveryRows(dir), [
+    {
+      app_id: "500",
+      owner_id: "600",
+      channel_id: "201",
+      user_id: "700",
+      username: "contact",
+      display_name: "Contact Name",
+      conflict: 0,
+    },
+  ]);
+  assert.doesNotMatch((await readFile(path)).toString(), /hidden-|fixture-|content|message_id|token/i);
+});
+
+test("setup rejects a candidate whose sender differs from the verified DM", async (t) => {
+  const r = await wizard(t, "index-mismatch", "", "\ndm wrong-sender\ndone");
+  assert.equal(r.status, 1, r.output);
+  assert.match(r.output, /verify the selected DM sender/);
+  assert.equal(r.operations, "");
+  assert.deepEqual(discoveryRows(r.childEnv.HOME), []);
+  await assert.rejects(stat(r.profile), { code: "ENOENT" });
+});
+
+test("cancelling automatic discovery saves no pending ID or login", async (t) => {
+  const r = await wizard(t, "index-setup", "", "\nq");
+  assert.equal(r.status, 1);
+  assert.equal(r.operations, "");
+  assert.deepEqual(discoveryRows(r.childEnv.HOME), []);
+  await assert.rejects(stat(r.profile), { code: "ENOENT" });
+});
+
+async function waitForState(client: ReturnType<typeof makeClient>, state: string, query = "700") {
+  for (let i = 0; i < 100; i++) {
+    const result = await invoke(client, "channels_list", { kind: "dm", query });
+    if ((result.dmDiscovery as { state?: string })?.state === state) return result;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail(`No discovery state ${state}`);
+}
+
+for (const legacy of [false, true])
+  test(`startup indexes new notifications, no auto-read, survives restart (legacy=${legacy})`, async (t) => {
+    const fake = await mockDiscord(t, "index-dm");
+    const r = await wizard(t, "index-dm", "", "\n", fake);
+    assert.equal(r.status, 0, r.output);
+    assert.deepEqual(discoveryRows(r.childEnv.HOME), []);
+    const before = await readFile(r.profile, "utf8");
+    fake.calls.length = 0;
+    const client = await indexedClient(t, r.childEnv, legacy);
+    const tools = (await client.listTools()).tools;
+    assert(!tools.some((tool) => tool.name === "channel_history"));
+    for (let i = 0; i < 80 && !discoveryRows(r.childEnv.HOME).length; i++)
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(discoveryRows(r.childEnv.HOME).length, 1);
+    for (const query of ["700", "201", "contact", "CONTACT NAME"]) {
+      assert.deepEqual(await waitForState(client, "listening", query), {
+        channels: [],
+        dmDiscovery: { state: "listening", matchingCandidates: 1 },
+      });
+    }
+    assert.deepEqual(await waitForState(client, "listening", "215"), {
+      channels: [],
+      dmDiscovery: { state: "listening", matchingCandidates: 0 },
+    });
+    const status = await invoke(client, "channels_list");
+    assert.deepEqual(status, { channels: [], dmDiscovery: { state: "listening" } });
+    assert.deepEqual(
+      fake.calls.filter((c) => c !== "PONG"),
+      ["READY", "AUTHENTICATE", "SUBSCRIBE", "SUBSCRIBE"],
+    );
+    await client.close();
+    assert.equal(await readFile(r.profile, "utf8"), before);
+    fake.calls.length = 0;
+    const next = await wizard(t, "index-dm", "", "\ndm contact\ndone", fake);
+    assert.equal(next.status, 0, next.output);
+    assert.match(next.output, /Selected DM with "Contact Name"/);
+    assert.deepEqual(
+      fake.calls.filter((c) => c === "GET_CHANNEL"),
+      ["GET_CHANNEL"],
+    );
+    assert.equal(JSON.parse(await readFile(r.profile, "utf8")).channels[0].channelId, "201");
+    fake.calls.length = 0;
+    const approved = await indexedClient(t, r.childEnv, legacy);
+    await waitForState(approved, "listening");
+    assert.match(JSON.stringify(await invoke(approved, "channel_history", desktop)), /Hello desktop/);
+    assert.equal(fake.calls.filter((c) => c === "READY").length, 1);
+    await approved.close();
+  });
+
+test("startup fails closed when a stored alert grant is missing or the subscription is denied", async (t) => {
+  const r = await wizard(t, "index-setup", "", "\n");
+  const noGrant = await indexedClient(t, { ...r.childEnv, TEST_SCENARIO: "missing" });
+  assert.deepEqual(await waitForState(noGrant, "unavailable"), {
+    channels: [],
+    dmDiscovery: { state: "unavailable" },
+  });
+  const denied = await mockDiscord(t, "index-bad-ack");
+  const client = await indexedClient(t, { ...r.childEnv, XDG_RUNTIME_DIR: denied.env.XDG_RUNTIME_DIR });
+  assert.deepEqual(await waitForState(client, "unavailable"), {
+    channels: [],
+    dmDiscovery: { state: "unavailable" },
+  });
+  assert(!denied.calls.includes("GET_CHANNEL"));
+  assert(!denied.calls.includes("AUTHORIZE"));
 });

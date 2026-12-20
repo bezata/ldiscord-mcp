@@ -6,6 +6,8 @@
 
 Catch up on selected channels and one-to-one DMs from Discord desktop.
 
+**Missing a DM?** Discord RPC cannot list your existing DMs. The default setup listens for new Discord notifications while your MCP client is open and remembers conversation IDs and sender names locally. A quiet DM needs a link once unless a [new channel event](https://docs.discord.com/developers/topics/rpc#channelcreate) reveals it.
+
 <br />
 
 <!-- public-badges:start -->
@@ -83,13 +85,14 @@ npx -y ldiscord-mcp@0.1.0
 
   2 / 3  Choose what your AI can read
 
-    1   Browse servers and new DMs
+    1   Browse and remember DMs from notifications (default)
     2   Paste a Discord link
-    3   Find DMs from new notifications
+    3   Find DMs from notifications just this once
+    4   Browse without notifications
 ```
 
-1. **Connect Discord.** Check that the desktop app is signed in to the right account. When prompted, review the `identify`, `rpc` and `messages.read` permissions. Discord's grant is broader than your local selection. You never enter an account token.
-2. **Pick chats.** Press Enter to browse on first use. Choose a server, then select channels by name or number. Press Enter again after choosing a chat to finish. For a quiet DM, choose `2` and paste a Discord message link. A link selects the **whole conversation**. Setup verifies access and reports how many chats returned text.
+1. **Connect Discord.** Sign in to the right desktop account. Press Enter in setup, then review the permission request in Discord. This requests `identify`, `rpc`, `messages.read` and `rpc.notifications.read`. Discord may deliver alerts from across your account. Setup saves the login in the OS credential store. Choose `4` for ordinary reads without notifications.
+2. **Pick chats.** Choose a server and its channels by name or number, type `dm NAME`, or paste a message link for a quiet chat. A link selects the **whole conversation**. Press Enter to finish. You can start discovery with zero chats shared. Run setup again later to select a discovered DM. Setup verifies each conversation before granting read access.
 3. **Connect your client.** Choose `1` for Codex, `2` for Claude Code, `3` for both or `4` to see manual settings. Enter finishes without registration. Restart your client and ask it to list the chats you selected.
 
 `ldiscord-mcp doctor` checks the desktop connection. To verify message access, ask for the newest available message in one selected chat. An empty snapshot leaves access unconfirmed.
@@ -131,29 +134,25 @@ See [Codex MCP settings](https://developers.openai.com/codex/mcp/) and [Claude C
 
 ### Finding conversations without links
 
-- **Browse** (`1`) lists servers and text channels. New DMs can appear through [channel creation events](https://docs.discord.com/developers/topics/rpc#channelcreate). Use `refresh` to update the list, then `dm NAME` or `dm 1` to select a chat.
-- **Discover DMs from alerts** (`3`) temporarily requests `rpc.notifications.read`. Discord may deliver private notifications from across your account. Setup discards text, shows candidate senders and verifies each selection before saving. It requests a separate ordinary grant for future reads.
-- **Paste links** (`2`) works for quiet chats. [Copy a message link](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID) once, then find the saved chat by name with `channels_list`. A user ID alone cannot reveal an unknown DM channel.
+**Press Enter in setup to enable automatic discovery.** On each subsequent local stdio session, the MCP subscribes to [new notifications](https://docs.discord.com/developers/topics/rpc#notificationcreate) and new channels. It records possible DM conversation IDs and available sender IDs and names in a private SQLite file. No message text, notification bodies or login tokens go into the index. Existing profiles keep their old settings until you choose this option.
 
-Run `ldiscord-mcp setup` again to change the index. Enter at the first prompt keeps your current selection. Pasting links replaces it. See [picker controls](docs/ENVIRONMENT.md#choosing-conversations) for shortcuts.
+1. Keep Discord and the MCP client open. A muted DM or an alert received before the listener started may be missing. A user ID alone cannot reveal an unknown DM.
+2. Ask “Has a DM from Alex been discovered?” With an exact DM query, `channels_list` reports how many possible matches you can review in setup. It returns readable IDs only for approved chats.
+3. Run `ldiscord-mcp setup`, press Enter, choose `dm Alex` or a displayed DM number and finish. Restart your MCP client. The next lookup can use the saved ID even if Alex never sends another notification.
+
+**For a quiet chat**, [copy a message link](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID) and paste it inside the default picker. Option `2` replaces the selection with links and disables automatic discovery. Option `3` uses alerts for that setup only. See [picker controls](docs/ENVIRONMENT.md#choosing-conversations).
 
 ### Read new Discord notifications
 
-After setup, opt in separately in a terminal.
+Automatic discovery saves only conversation metadata. To see alert text from selected chats, ask the client to start `channels_watch` with `notifications` set to `true`, then call `notifications_read` for the last 30 minutes. [See the exact inputs](docs/examples.md#read-discord-notifications). If you chose ordinary setup, run `ldiscord-mcp alerts-login` first.
 
-```sh
-ldiscord-mcp alerts-login
-```
-
-This checks the [Discord notification subscription](https://docs.discord.com/developers/topics/rpc#notificationcreate), saves a separate grant in your OS credential store and disconnects. Ask the client to start `channels_watch` with `notifications` set to `true` for the selected chats. Later, ask it to call `notifications_read` for the last 30 minutes. [See the exact inputs](docs/examples.md#read-discord-notifications).
-
-**Only new alerts during the watch are available.** The local listener may receive account-wide notifications. It keeps up to 100 incoming alerts from watched conversations in memory. Muted chats can be missed. Stopping the watch, a disconnect or process exit clears the buffer. For earlier messages, try `channels_activity`. Stop the watch and run `ldiscord-mcp alerts-logout` to turn off future alert sessions.
+The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect or process exit clears the buffer. For earlier messages, try `channels_activity`. Discovery continues independently while enabled. See [how to stop discovery and remove the index](docs/SECURITY.md#disconnect).
 
 ## Why lightweight?
 
-Desktop reads use Discord's local socket on demand. A live watch subscribes to events without polling. The MCP needs no separate database, browser automation or background sync service. It loads the emoji catalog and native Social SDK only when a feature needs them.
+Desktop reads use Discord's local socket on demand. A live watch subscribes to events without polling. Automatic discovery uses Node’s built-in SQLite and one event subscription connection. It needs no database server or background sync service. It loads the emoji catalog and native Social SDK only when a feature needs them.
 
-Five [local benchmark runs](docs/PERFORMANCE.md) on Apple silicon measured median **42.6 MiB resident memory** and **0.0031% of one CPU core at idle** with two synthetic conversations. The test excluded Discord itself, active watches and live traffic.
+Five [local benchmark runs](docs/PERFORMANCE.md) on Apple silicon measured median **42.6 MiB resident memory** and **0.0031% of one CPU core at idle** with two synthetic conversations. The test excluded Discord itself, automatic discovery, active watches and live traffic.
 
 ## Privacy and access
 

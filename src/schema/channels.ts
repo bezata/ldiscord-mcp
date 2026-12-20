@@ -16,6 +16,12 @@ export const channelListArgs = z.strictObject({
   kind: z.enum(["dm", "guild"]).optional(),
 });
 export const channelList = z.object({
+  dmDiscovery: z
+    .object({
+      state: z.enum(["starting", "listening", "unavailable", "disconnected"]),
+      matchingCandidates: z.int().nonnegative().optional(),
+    })
+    .optional(),
   channels: z.array(z.object({ ...channel, name: label.optional(), peer: contact.optional() })),
 });
 export const participantArgs = z.strictObject({

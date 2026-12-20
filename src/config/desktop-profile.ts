@@ -22,10 +22,12 @@ const profile = z
   .strictObject({
     appId: id,
     ownerId: id,
-    channels: z.array(indexedChannel).min(1),
+    dmIndex: z.literal(true).optional(),
+    channels: z.array(indexedChannel),
   })
   .refine(
-    ({ channels, ownerId }) =>
+    ({ channels, ownerId, dmIndex }) =>
+      (dmIndex || channels.length > 0) &&
       channels.every((c) => !c.peer || (c.guildId === "@me" && c.peer.userId !== ownerId)) &&
       new Set(channels.map((c) => c.channelId)).size === channels.length,
   );
@@ -54,7 +56,7 @@ export function channelLinks(value: string) {
   return [...selection.values()];
 }
 
-function profilePath() {
+export function profilePath() {
   const root = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   if (!isAbsolute(root)) throw new ToolError("Use an absolute XDG_CONFIG_HOME.");
   return join(root, "dc-mcp", "desktop.json");

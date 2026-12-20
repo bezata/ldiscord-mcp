@@ -10,6 +10,8 @@ if (args.length || cmd === "--help" || cmd === "-h") {
 ${ui.banner}
 
   Open Discord desktop, sign in, then run ${name} setup.
+  Unknown DMs need a new notification, a new channel event or a link.
+  Default setup remembers conversation IDs locally while MCP is running.
 
   ${name} codex          Open Codex for one chat without saving a login
   ${name} setup          Pick chats and connect your AI client

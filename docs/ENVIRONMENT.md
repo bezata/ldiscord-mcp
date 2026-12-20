@@ -17,8 +17,8 @@ Run account commands from a terminal as the same OS user who runs the MCP client
 | `ldiscord-mcp doctor` | Check the Discord desktop handshake and report the configured count. No message read or OAuth prompt. |
 | `ldiscord-mcp setup` | Choose desktop conversations, verify them, save a private index and a read grant, then optionally register Codex or Claude Code. |
 | `ldiscord-mcp channels-login` | Authorize the manually configured desktop account. Check selected channel access with a separate read. |
-| `ldiscord-mcp alerts-login` | After desktop login, verify and store a separate grant for optional live Discord notifications. |
-| `ldiscord-mcp alerts-logout` | Forget the local alert grant. Stop active watches separately. |
+| `ldiscord-mcp alerts-login` | Verify and store notification access. The default guided setup already includes this grant. |
+| `ldiscord-mcp alerts-logout` | Remove the notification grant. Automatic profiles use this grant for desktop reads too. Close active clients. |
 | `ldiscord-mcp logout` | Remove both local desktop grants. The index remains. |
 | `ldiscord-mcp dm-login` or `ldiscord-mcp dm-logout` | Connect or forget the optional Social SDK account. |
 | `ldiscord-mcp channels-linked` | Inspect existing channel links in the authorized application's current lobbies. |
@@ -50,11 +50,14 @@ Keep this selection out of permanent client settings, shell startup files and `.
 
 ## Choosing conversations
 
-1. Choose `1` or type `find` to browse servers. Enter a server name or number, then one or more text channel names or numbers separated by commas. A leading `#` is optional. When names collide, choose by number.
-2. Choose `2` to paste one or more Discord channel or message links separated by spaces or commas. You can also paste links directly at the initial prompt. The links replace the current selection. DM links must identify a one-to-one conversation.
-3. Choose `3` or type `notifications` for temporary DM discovery. See [notification permissions](SECURITY.md#desktop-permissions). Enter `dm NAME` or `dm NUMBER` for a displayed DM. The picker can also show DMs saved during earlier sessions.
+1. **Enter or `1` enables automatic discovery.** Approve the notification and read scopes in Discord. Browse servers and text channels by name or number. Type `dm NAME`, `dm USER_ID` or `dm NUMBER` for a discovered match. Paste a Discord link inside this picker to add a quiet chat. Enter finishes, even with no chats selected. The guided profile records `dmIndex: true`. Older profiles require running setup again to enable it.
+2. **`2` selects links only.** Paste Discord channel or message links separated by spaces or commas. The links replace the current selection. A link selects the whole conversation.
+3. **`3` or `notifications` discovers once.** The notification login lasts only for this picker. Setup asks for ordinary read access to the chosen chats separately.
+4. **`4` or `find` browses without notification access.** New channel events can still appear during the picker. This mode uses the ordinary read grant.
 
-In the picker, `refresh` updates candidates, `clear` resets the selection, `cancel` exits without saving and `done` finishes selection. With nothing selected, Enter refreshes the list. With a selection, Enter finishes. The MCP verifies all selected IDs before saving them.
+Options 2–4 leave automatic discovery off after setup. They do not delete earlier credentials or cached IDs. In the picker, `refresh` updates the list, `clear` resets the current selection and `q` discards pending selections. The MCP verifies every chosen channel ID with Discord. A DM must be one-to-one. Ambiguous names require a displayed number.
+
+The guided stdio server checks for a saved notification grant on startup. It listens for new events without polling or fetching unselected history. `channels_list` reports `dmDiscovery.state` as `starting`, `listening`, `unavailable` or `disconnected`. For an exact DM query, `matchingCandidates` counts unapproved matches. Only a local selection grants history access. Manual accounts, local HTTP and temporary Codex runs skip the index.
 
 After login, pick Codex, Claude Code or both, or display manual settings. Press Enter to keep the verified profile without changing any MCP client configuration. Restart clients after a change.
 
@@ -107,7 +110,7 @@ See [Social SDK setup](personal-dms.md) before allowing SDK access. Use comma-se
 | `DISCORD_DM_READ_USER_IDS` | Contacts allowed for DM history and preview. Exclude your own ID. |
 | `DISCORD_DM_WRITE_USER_IDS` | Subset of readable contacts for locally approved changes on macOS. Leave empty for read-only use. |
 | `DISCORD_DM_DISCOVERY` | Allow summary metadata for other contacts returned by the SDK. Defaults to off. |
-| `DISCORD_DM_LIVE_NOTIFICATIONS` | Offer `dm_watch` for readable contacts. Desktop alert text requires the separate `alerts-login` command. |
+| `DISCORD_DM_LIVE_NOTIFICATIONS` | Offer `dm_watch` for readable contacts. Desktop alert text requires a notification grant and an explicit watch. |
 | `DISCORD_LINKED_CHANNELS` | Existing `serverId/channelId/lobbyId` triples. Each lobby and each channel can appear once. |
 | `DISCORD_DM_KLIPY_API_KEY` | Enable external GIF search. Keep this key private. Local Unicode emoji search needs no key. |
 
@@ -152,7 +155,7 @@ Start `ldiscord-mcp-http` after a global installation or `bun run start:http` fr
 
 1. Stop the MCP clients and local HTTP service. Keep the original account and app settings in place for logout.
 2. Run `ldiscord-mcp logout` for desktop access and `ldiscord-mcp dm-logout` if you connected the Social SDK. Revoke the relevant applications in **Discord → Authorized Apps**.
-3. For a guided account, move its private `desktop.json` aside or remove it if you no longer need the index. For manual configuration, replace the owner, applications and contact lists together.
+3. For a guided account, move its private `desktop.json` aside. The separate `dm-index.sqlite` partitions rows by app and account. See [removal instructions](SECURITY.md#disconnect) to forget all candidates. For manual configuration, replace the owner, applications and contact lists together.
 4. Sign in to the new account in Discord. Repeat setup or manual authorization and restart your MCP client.
 
 ## Troubleshooting
@@ -163,6 +166,7 @@ Start `ldiscord-mcp-http` after a global installation or `bun run start:http` fr
 | Connection works but OAuth fails | Verify application eligibility, tester access, Public Client, redirect URI and requested scopes. A successful handshake only verifies connectivity. |
 | Client lists no channels | Check that setup saved the selection and the client uses the same OS user, profile directory and application. Look for an empty `DISCORD_RPC_CHANNELS` overriding the profile. |
 | A known DM never appears | Use a one-time link. Existing conversations may produce no discovery event. |
+| Discovery unavailable or disconnected | Open Discord, confirm the right account and restart your MCP client. If the grant is missing, run setup again and choose option 1. Older notifications cannot be replayed. |
 | No notification results | Verify an active `channels_watch` with `notifications: true`. Only new eligible alerts are buffered. Recover recent messages with `channels_activity`. |
 | `dm_status` reports no SDK library | This is expected for a desktop-only setup. Use `channel_history` with a DM conversation ID. |
 | A client cannot find the executable | Use the absolute paths printed by setup. Check for an older duplicate registration. |

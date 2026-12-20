@@ -8,8 +8,9 @@
 
 | Data | Where it goes | How to remove it |
 | --- | --- | --- |
-| OAuth credentials | Separate OS credential store entries for desktop reads, optional desktop alerts and the Social SDK, keyed by application and owner | Stop the MCP, use the relevant logout command and revoke access in Discord |
+| OAuth credentials | OS credential store entries keyed by application and owner. Automatic discovery uses the notification grant for both discovery and approved reads. Ordinary desktop reads and Social SDK access have separate entries. | Stop the MCP, use the relevant logout command and revoke access in Discord |
 | Saved conversations | `~/.config/dc-mcp/desktop.json` or the equivalent under `XDG_CONFIG_HOME` | Replace the selection in setup or remove the private file after logout |
+| Possible DMs | `dm-index.sqlite` beside the profile. App, owner, conversation and sender IDs, labels and a conflict flag. Local file permissions protect this unencrypted metadata. | Close all clients and remove the index as described below |
 | Desktop history and author results | Returned to the MCP client on request. The index stores no message text or participant lists. | Clear any retained results using the client's controls |
 | Ordinary desktop watch | Latest incoming message ID per watched conversation, in memory | Stop the watch, disconnect or exit |
 | Optional Discord alert watch | At most 100 alerts in memory for the active selection, including text, sender, IDs and receipt time | Stop the watch, disconnect or exit. Remove the grant separately with `ldiscord-mcp alerts-logout` |
@@ -24,9 +25,11 @@ Discord's [OAuth scopes](https://docs.discord.com/developers/topics/oauth2) appl
 
 **Temporary Codex access** uses the [one-chat launcher](ENVIRONMENT.md#one-chat-in-codex). The choice travels in the launch environment, which can be visible to Codex and its child processes. The MCP checks the signed-in account, requests only ordinary read scopes with `prompt: "none"` and keeps one authenticated connection in memory. Discord can return an earlier notification permission with that grant. The temporary reader never requests or subscribes to alerts. It has no credential store, profile writes or automatic renewal. Closing the process ends local access. Discord may remember app consent and Codex can retain tool results under its own history settings.
 
-**Notification access is optional.** Discord's [alert event](https://docs.discord.com/developers/topics/rpc#notificationcreate) can include text from outside the selected chats. During setup the `notifications` picker uses sender labels and candidate IDs, discards bodies and keeps its temporary grant in memory. Discord may remember consent. The picker never enables ongoing alert reads.
+**Notification access is the guided default.** A [Discord notification](https://docs.discord.com/developers/topics/rpc#notificationcreate) can include text from outside selected chats. The discovery listener discards bodies and titles. It filters known guild messages, bots, webhooks, blocked and self-authored alerts. Missing guild information is inconclusive. Multiple senders for one ID mark the candidate as conflicted and hide it from lookup. The index is separate from the verified read list.
 
-`ldiscord-mcp alerts-login` stores a separate grant only after the subscription succeeds. To collect alerts, explicitly enable `notifications` when starting `channels_watch`. The listener checks the verified selection, channel identity, sender and available guild IDs before retaining text. It ignores blocked and self-authored events. No alert text appears in the activity resource.
+The local picker displays candidate names. An exact DM query through `channels_list` can reveal the number of unapproved matches. The client receives neither those names nor their IDs. Approving a conversation requires local selection, desktop verification and a client restart.
+
+Choose option 3 for one-time notification discovery or option 4 to browse without alerts. Automatic discovery and `alerts-login` require a confirmed subscription before saving the notification grant. Discord may remember consent. To collect alert text, explicitly enable `notifications` when starting `channels_watch`. The watch checks the verified selection, channel identity, sender and available guild IDs before retaining text in memory. No alert text appears in the activity resource.
 
 ## Protect the account
 
@@ -38,7 +41,11 @@ Discord's [OAuth scopes](https://docs.discord.com/developers/topics/oauth2) appl
 
 ## Disconnect
 
-Stop any watches and close the MCP processes. Run `ldiscord-mcp logout` for both desktop grants and `ldiscord-mcp dm-logout` if you used the Social SDK. Keep the original account and app IDs configured until logout completes. Revoke the relevant app under **Discord → Authorized Apps**. Follow [changing accounts](ENVIRONMENT.md#changing-accounts) to clear or move the index.
+Stop any watches and close all MCP processes. To forget candidate metadata, remove `dm-index.sqlite` and any `dm-index.sqlite-journal`, `dm-index.sqlite-wal` or `dm-index.sqlite-shm` files from the profile directory. This clears cached candidates for every account in that file. The verified selection remains in `desktop.json`. A future discovery session can learn new IDs again.
+
+To disable discovery, run `ldiscord-mcp alerts-logout`. This also removes the grant used for reads in an automatic profile. For continued reads without alerts, run setup and choose option 4. If Discord returns an earlier broader grant, revoke app consent in Discord before repeating ordinary setup.
+
+For a complete disconnect, close all clients. Run `ldiscord-mcp logout` for both desktop grants and `ldiscord-mcp dm-logout` if you used the Social SDK. Keep the original account and app IDs configured until logout completes. Revoke the relevant app under **Discord → Authorized Apps**. Follow [changing accounts](ENVIRONMENT.md#changing-accounts) to clear or move the index.
 
 ## Reporting a problem
 

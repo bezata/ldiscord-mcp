@@ -22,7 +22,7 @@ export const keyringStore = (service: string, account: string) => {
   if (mode?.startsWith("temp-")) throw Error("Temporary session tried to access the credential store.");
   if (service === "discord-mcp.alerts") {
     assert.equal(account, "500/600");
-    let present = mode?.startsWith("alerts-");
+    let present = mode?.startsWith("alerts-") || mode?.startsWith("index-");
     return {
       load: async () =>
         present

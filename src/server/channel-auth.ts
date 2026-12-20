@@ -15,12 +15,16 @@ try {
     );
     await loginAlerts(personal);
     console.error(
-      "Verified notification access. Start channels_watch with notifications enabled to listen.",
+      personal.dmIndex
+        ? "Verified notification access. Restart your MCP client for automatic DM discovery."
+        : "Verified notification access. Start channels_watch with notifications enabled to listen.",
     );
   } else if (process.argv[2] === "alerts-logout") {
     await logoutAlerts(personal);
     console.error(
-      "Removed the notification grant. Stop active listeners or restart MCP to clear their sessions.",
+      personal.dmIndex
+        ? "Removed the login used for DM discovery and desktop reads. Close MCP clients. For read-only setup without alerts, choose option 4."
+        : "Removed the notification grant. Stop active listeners or restart MCP to clear their sessions.",
     );
   } else if (process.argv[2] === "logout") {
     await logout(personal);

@@ -2,6 +2,7 @@ import { createInterface } from "node:readline";
 import { channelLinks, readProfile, saveProfile } from "../config/desktop-profile.ts";
 import { config, loadConfig, manualSettings, usesManualAccount } from "../config/env.ts";
 import { name } from "../config/identity.ts";
+import type { Candidate } from "../domain/dm-candidate.ts";
 import { discoverFromNotifications, openDesktop, verifySelection } from "../lib/desktop.ts";
 import { ToolError } from "../lib/errors.ts";
 import { pickChannels } from "./pick-channels.ts";
@@ -12,7 +13,7 @@ const print = (line: string) => console.error(line);
 const interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY);
 type Ask = (question: string) => Promise<string>;
 
-async function connectClient(ask: Ask) {
+async function connectClient(ask: Ask, indexing: boolean) {
   print(ui.heading(3, "Connect your AI client"));
   print(ui.option("1", "Codex"));
   print(ui.option("2", "Claude Code"));
@@ -55,7 +56,7 @@ async function connectClient(ask: Ask) {
     if (connected) {
       print("\n  Restart your AI client, then try");
       print("  “What changed in my selected chats in the last hour?”\n");
-      print(ui.hint(`Optional live Discord alerts · ${name} alerts-login`));
+      if (!indexing) print(ui.hint(`Optional live Discord alerts · ${name} alerts-login`));
     }
     return;
   }
@@ -74,7 +75,20 @@ async function setup(ask: Ask) {
       `Manual settings are active. Run ${name} channels-login or remove manual account settings before guided setup.`,
     );
   const env = loadConfig().personal;
-  if (!check) print(ui.heading(1, "Connect Discord"));
+  if (!check) {
+    print(
+      ui.hint(
+        "Discord RPC cannot list existing DMs. A new notification can reveal the conversation ID.",
+      ),
+    );
+    print(
+      ui.hint(
+        "By default, MCP listens while open and remembers DM IDs and sender names on this device.",
+      ),
+    );
+    print(ui.hint("No message text is saved. For a quiet DM, paste a link once."));
+    print(ui.heading(1, "Connect Discord"));
+  }
   print(ui.hint("Checking Discord desktop…"));
   async function connect() {
     for (;;) {
@@ -96,37 +110,68 @@ async function setup(ask: Ask) {
       print(
         ui.hint(`${env.channels.size} chats configured. No messages read. Read access is unverified.`),
       );
+      print(
+        ui.hint(
+          env.dmIndex
+            ? "Automatic DM discovery configured. Check channels_list for live status."
+            : "Automatic DM discovery is off.",
+        ),
+      );
       return;
     }
     const previous = readProfile();
     if (previous && (previous.ownerId !== ownerId || previous.appId !== env.rpcAppId))
       throw new ToolError("Another app or account owns this desktop profile. Switch back before setup.");
     print(ui.heading(2, "Choose what your AI can read"));
-    print(ui.option("1", "Browse servers and new DMs"));
+    print(ui.option("1", "Browse and remember DMs from notifications (default)"));
     print(ui.option("2", "Paste a Discord link"));
-    print(ui.option("3", "Find DMs from new notifications"));
+    print(ui.option("3", "Find DMs from notifications just this once"));
+    print(ui.option("4", "Browse without notifications"));
     print("");
-    print(ui.hint("Discord asks for broad read access. Your AI sees only selected chats."));
-    print(ui.hint("Setup saves names and IDs locally. Your system stores the login."));
-    if (previous) print(ui.hint("Browsing keeps existing chats. Pasting links replaces the list."));
+    print(ui.hint("Discord may send alerts from any chat. Only selected chats allow message reads."));
+    print(
+      ui.hint(
+        "Option 1 stores candidate IDs and names in SQLite and a notification login in the OS vault.",
+      ),
+    );
+    print(ui.hint("Your AI can check for exact matches. You choose which conversations it can read."));
+    if (previous)
+      print(
+        ui.hint(
+          "Browsing keeps saved chats. Option 2 replaces them. Only option 1 keeps automatic discovery on.",
+        ),
+      );
     const account = config({ ...settings, DISCORD_SOCIAL_OWNER_ID: ownerId }).personal;
     for (const { channelId, name, peer } of previous?.channels ?? [])
       account.index.set(channelId, { name, peer });
     let selection: Parameters<typeof verifySelection>[1];
+    const pending = new Map<string, Candidate>();
     for (;;) {
-      const fallback = previous ? `keep ${previous.channels.length} saved` : "browse";
-      let input = await ask(`Choose 1–3  ·  Enter to ${fallback}  ·  q to quit`);
+      let input = await ask("Choose 1–4  ·  Enter for automatic DM discovery  ·  q to quit");
       if (["q", "cancel"].includes(input.toLowerCase())) {
         print(ui.hint("Nothing changed."));
         return;
       }
-      if (
-        input === "1" ||
-        input === "find" ||
-        (!input && !previous) ||
-        input === "3" ||
-        input === "notifications"
-      ) {
+      if (!input || input === "1" || input === "index") {
+        account.dmIndex = true;
+        print(
+          ui.hint("Approve notification access in Discord. Cancel the picker to discard new matches."),
+        );
+        selection = async (ipc, signal) => {
+          const { openDmIndex } = await import("../config/dm-index.ts");
+          const db = openDmIndex(account.rpcAppId, ownerId);
+          try {
+            return await pickChannels(ipc, signal, ownerId, true, previous?.channels ?? [], ask, print, {
+              saved: db.list(),
+              pending,
+            });
+          } finally {
+            db.close();
+          }
+        };
+        break;
+      }
+      if (input === "4" || input === "find" || input === "3" || input === "notifications") {
         const notices = input === "3" || input === "notifications";
         const picker: Parameters<typeof discoverFromNotifications>[1] = (ipc, signal) =>
           pickChannels(ipc, signal, ownerId, notices, previous?.channels ?? [], ask, print);
@@ -146,29 +191,49 @@ async function setup(ask: Ask) {
         if (["q", "cancel"].includes(input.toLowerCase())) return;
       }
       try {
-        selection = !input && previous ? previous.channels : channelLinks(input);
+        selection = channelLinks(input);
         break;
       } catch (error) {
         if (!(error instanceof ToolError) || !interactive) throw error;
         print(ui.hint(error.message));
       }
     }
-    print(
-      ui.hint("Approve read access in Discord to continue. Message text stays out of this terminal."),
-    );
+    if (!account.dmIndex)
+      print(
+        ui.hint("Approve read access in Discord to continue. Message text stays out of this terminal."),
+      );
     const { channels, withText } = await verifySelection(
       account,
       selection,
       connection.closed ? undefined : connection,
     );
-    saveProfile({ appId: env.rpcAppId, ownerId, channels });
+    if (account.dmIndex) {
+      const { openDmIndex } = await import("../config/dm-index.ts");
+      const db = openDmIndex(account.rpcAppId, ownerId);
+      try {
+        const servers = new Set(channels.filter((c) => c.guildId !== "@me").map((c) => c.channelId));
+        for (const row of pending.values()) if (!servers.has(row.channelId)) db.remember(row);
+        for (const c of channels) {
+          if (c.guildId === "@me") db.remember({ channelId: c.channelId, ...c.peer });
+        }
+      } finally {
+        db.close();
+      }
+    }
+    saveProfile({ appId: env.rpcAppId, ownerId, channels, dmIndex: account.dmIndex || undefined });
+    if (account.dmIndex)
+      print(
+        ui.success(
+          "DM discovery will start with your MCP client. Run setup again to select new matches.",
+        ),
+      );
     print(
       ui.success(
         `Saved ${channels.length} ${channels.length === 1 ? "chat" : "chats"}. Received message text in ${withText}.`,
       ),
     );
     if (withText < channels.length) print(ui.hint("A chat with no text has unconfirmed read access."));
-    await connectClient(ask);
+    await connectClient(ask, account.dmIndex);
   } finally {
     connection.close();
   }

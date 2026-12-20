@@ -1,10 +1,27 @@
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { StdioServerTransport, serveStdio } from "@modelcontextprotocol/server/stdio";
 import { loadConfig } from "../config/env.ts";
 import { channelUri } from "../domain/channel-watch.ts";
 import { createDomainContext } from "../domain/context.ts";
 import type { TemporaryDesktop } from "../lib/desktop.ts";
 import { ToolError } from "../lib/errors.ts";
 import { createServer } from "./create-server.ts";
+
+// A 2026 client can send server/discover to a disposable sibling. Start the
+// background subscription only on a real session request, including initialize.
+class DiscoveryTransport extends StdioServerTransport {
+  onSession?: () => void;
+  override start() {
+    const deliver = this.onmessage;
+    this.onmessage = (message) => {
+      if ("method" in message && "id" in message && message.method !== "server/discover") {
+        this.onSession?.();
+        this.onSession = undefined;
+      }
+      deliver?.(message);
+    };
+    return super.start();
+  }
+}
 
 let temporary: TemporaryDesktop | undefined;
 try {
@@ -17,6 +34,8 @@ try {
   }
   const context = createDomainContext(config, temporary);
   process.stdin.once("end", () => context.close());
+  const transport = new DiscoveryTransport();
+  transport.onSession = () => void context.discovery?.start();
   serveStdio(
     ({ era }) => {
       const server = createServer(config, context, era === "modern");
@@ -31,6 +50,7 @@ try {
       return server;
     },
     {
+      transport,
       legacy: "serve",
       onerror: () => console.error("MCP transport error"),
     },

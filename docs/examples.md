@@ -20,6 +20,8 @@ To find a DM in the local index, call `channels_list` with a name or user ID. Om
 {"kind":"dm","query":"alex"}
 ```
 
+In an automatic profile, `dmDiscovery.state` shows whether the startup listener is running. If `channels` is empty and `dmDiscovery.matchingCandidates` is positive, open `ldiscord-mcp setup`, press Enter, select the match with `dm alex` or a displayed number and finish. Restart your client to read the verified DM. A count of zero can mean no eligible notification has arrived yet. Paste a conversation link in the default picker for a quiet DM.
+
 To look up a server text channel, call `channels_list` with `{"kind":"guild","query":"general"}`. Pass an approved desktop channel ID to `channel_participants` to see who posted recently.
 
 ```json
@@ -76,7 +78,7 @@ Omitting `channelIds` selects all configured desktop conversations, up to eight.
 
 ## Read Discord notifications
 
-After the operator opts in with `ldiscord-mcp alerts-login`, use `channels_watch` with the following input. Stop any existing watch before changing its selection or notification setting.
+After approval through default setup or `ldiscord-mcp alerts-login`, use `channels_watch` with the following input. Stop any existing watch before changing its selection or notification setting.
 
 ```json
 {"action":"start","channelIds":["456","789"],"notifications":true}
