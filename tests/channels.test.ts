@@ -1263,6 +1263,8 @@ printf '%s' "$LDISCORD_SESSION" > "$HOME/choice"
 function discoveryRows(dir: string) {
   const db = new DatabaseSync(join(dir, "dc-mcp", "dm-index.sqlite"), { readOnly: true });
   try {
+    // The stdio process can still be committing an early notification.
+    db.exec("PRAGMA busy_timeout = 1500");
     return db
       .prepare("SELECT * FROM dm_candidates WHERE conflict = 0 ORDER BY channel_id")
       .all()
@@ -1342,6 +1344,10 @@ for (const legacy of [false, true])
     assert(!tools.some((tool) => tool.name === "channel_history"));
     for (let i = 0; i < 80 && !discoveryRows(r.childEnv.HOME).length; i++)
       await new Promise((resolve) => setTimeout(resolve, 25));
+    // Observe a write before the first tool call, then wait for the listener
+    // to finish processing its pending batch before inspecting the final rows.
+    assert(discoveryRows(r.childEnv.HOME).length > 0);
+    await waitForState(client, "listening");
     assert.equal(discoveryRows(r.childEnv.HOME).length, 1);
     for (const query of ["700", "201", "contact", "CONTACT NAME"]) {
       assert.deepEqual(await waitForState(client, "listening", query), {
