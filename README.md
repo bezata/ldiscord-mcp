@@ -4,9 +4,9 @@
 
 **A lightweight Discord MCP for Codex and Claude Code**
 
-Catch up on selected channels and one-to-one DMs from Discord desktop.
+Search recent messages, catch up on selected chats and draft replies using the Discord desktop app you already have open.
 
-**Missing a DM?** Discord RPC cannot list your existing DMs. The default setup listens for new Discord notifications while your MCP client is open and remembers conversation IDs and sender names locally. A quiet DM needs a link once unless a [new channel event](https://docs.discord.com/developers/topics/rpc#channelcreate) reveals it.
+**Why is a DM missing?** Discord desktop RPC can open a known conversation but cannot list your DM inbox. The default setup learns IDs from new notifications and channel events while the MCP is running. For a quiet DM, [paste one link during setup](#finding-conversations-without-links).
 
 <br />
 
@@ -37,6 +37,7 @@ Catch up on selected channels and one-to-one DMs from Discord desktop.
 
 [**Install**](#install) ·
 [**Quick start**](#quick-start) ·
+[**How it stays lightweight**](#how-it-stays-lightweight) ·
 [**Capabilities**](#what-can-i-do) ·
 [**Notifications**](#read-new-discord-notifications) ·
 [**Tools**](docs/tools.md) ·
@@ -48,7 +49,9 @@ Catch up on selected channels and one-to-one DMs from Discord desktop.
 
 > “What changed in #releases and my DM with Alex in the last hour? Link the messages and flag anything you couldn't check.”
 
-Select conversations once. The MCP looks up their names locally and fetches recent messages when you ask. You can also start a live watch while your client is open. Desktop access is read-only and requires no bot installation in your servers.
+For a request like this, the MCP looks up two approved IDs locally, asks Discord for each chat’s recent messages and filters them by time. The history request covers only those two chats. Desktop access is read-only and requires no bot installation in your servers.
+
+[**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client and live message traffic.
 
 **Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. A signed-in Discord desktop app alone cannot establish permission to read messages. The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
 
@@ -118,6 +121,21 @@ See [Codex MCP settings](https://developers.openai.com/codex/mcp/) and [Claude C
 
 </details>
 
+## How it stays lightweight
+
+The MCP talks to Discord desktop over a local socket. Discord sends events as they happen, so the MCP can wait quietly between updates. It needs no polling loop, separate database server or background sync service.
+
+| What you do | What the MCP does | Where you may notice a limit |
+| --- | --- | --- |
+| Leave it open | Waits for Discord events. SQLite stores one record per possible DM for each account and app, with IDs and available sender names. | A DM can stay invisible until an event reveals its ID. [Add a quiet chat once](#finding-conversations-without-links). |
+| Ask for a catch-up | Requests a snapshot for each selected chat, then filters it locally by time and keyword. | Desktop reads run one at a time. Ask about the few chats you need, up to eight per activity check. Older messages may be missing. |
+| Watch for updates | Keeps the newest incoming message ID per watched chat. An optional alert watch also holds up to 100 alerts in memory. | Alerts only cover the active watch. For a missed conversation, ask for recent messages instead. |
+| Search for an emoji | Loads the bundled emoji catalog on first search. The optional Social SDK also loads only when needed. | The first use can take longer and increase memory use. |
+
+**Already know which chats you want?** Choose option `4` to skip ongoing discovery, or option `2` to paste links. For DMs you want to discover over time, keep the default. Each open stdio client runs its own server, so close unused sessions first if memory is tight.
+
+[Benchmark and bottlenecks](docs/PERFORMANCE.md) · [How a request reaches Discord](docs/architecture.md#read-path)
+
 ## What can I do?
 
 | Task | Desktop RPC | Optional Social SDK |
@@ -137,7 +155,7 @@ See [Codex MCP settings](https://developers.openai.com/codex/mcp/) and [Claude C
 **Press Enter in setup to enable automatic discovery.** On each subsequent local stdio session, the MCP subscribes to [new notifications](https://docs.discord.com/developers/topics/rpc#notificationcreate) and new channels. It records possible DM conversation IDs and available sender IDs and names in a private SQLite file. No message text, notification bodies or login tokens go into the index. Existing profiles keep their old settings until you choose this option.
 
 1. Keep Discord and the MCP client open. A muted DM or an alert received before the listener started may be missing. A user ID alone cannot reveal an unknown DM.
-2. Ask “Has a DM from Alex been discovered?” With an exact DM query, `channels_list` reports how many possible matches you can review in setup. It returns readable IDs only for approved chats.
+2. Ask “Has a DM from Alex been discovered?” With an exact DM query, `channels_list` reports how many possible matches you can review in setup. It returns readable IDs only for approved chats. If discovery says `disconnected` or `unavailable`, [check the listener](docs/ENVIRONMENT.md#troubleshooting).
 3. Run `ldiscord-mcp setup`, press Enter, choose `dm Alex` or a displayed DM number and finish. Restart your MCP client. The next lookup can use the saved ID even if Alex never sends another notification.
 
 **For a quiet chat**, [copy a message link](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID) and paste it inside the default picker. Option `2` replaces the selection with links and disables automatic discovery. Option `3` uses alerts for that setup only. See [picker controls](docs/ENVIRONMENT.md#choosing-conversations).
@@ -147,12 +165,6 @@ See [Codex MCP settings](https://developers.openai.com/codex/mcp/) and [Claude C
 Automatic discovery saves only conversation metadata. To see alert text from selected chats, ask the client to start `channels_watch` with `notifications` set to `true`, then call `notifications_read` for the last 30 minutes. [See the exact inputs](docs/examples.md#read-discord-notifications). If you chose ordinary setup, run `ldiscord-mcp alerts-login` first.
 
 The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect or process exit clears the buffer. For earlier messages, try `channels_activity`. Discovery continues independently while enabled. See [how to stop discovery and remove the index](docs/SECURITY.md#disconnect).
-
-## Why lightweight?
-
-Desktop reads use Discord's local socket on demand. A live watch subscribes to events without polling. Automatic discovery uses Node’s built-in SQLite and one event subscription connection. It needs no database server or background sync service. It loads the emoji catalog and native Social SDK only when a feature needs them.
-
-Five [local benchmark runs](docs/PERFORMANCE.md) on Apple silicon measured median **42.6 MiB resident memory** and **0.0031% of one CPU core at idle** with two synthetic conversations. The test excluded Discord itself, automatic discovery, active watches and live traffic.
 
 ## Privacy and access
 

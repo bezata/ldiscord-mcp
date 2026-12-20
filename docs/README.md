@@ -6,6 +6,7 @@
 
 | I want to… | Start here | What to expect |
 | --- | --- | --- |
+| Keep CPU and memory use low | [How it stays lightweight](../README.md#how-it-stays-lightweight) | Choose a setup, see the idle measurements and [diagnose slow reads](PERFORMANCE.md#where-the-time-goes) |
 | Catch up on selected channels and DMs | [Read recent activity](examples.md#check-new-incoming-messages) | Incoming messages across up to eight approved conversations per request |
 | Find someone's DM by name | [Use the local index](examples.md#look-up-conversations-and-people) | Previously selected conversations, with ambiguous matches shown separately |
 | Find a DM I've never selected | [Discover conversations](../README.md#finding-conversations-without-links) | New channel events, eligible notifications or a one-time link |

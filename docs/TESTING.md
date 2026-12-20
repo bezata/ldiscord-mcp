@@ -20,7 +20,8 @@ bun run verify:package
 | `bun run smoke` | A client launches the compiled stdio server, lists tools and checks local operations without requesting Discord access. |
 | `bun run inventory` | Regenerates tool documentation. Review and commit intended changes. CI checks for drift. |
 | `bun run verify:package` | Builds and packs the npm archive, checks its contents and tests a clean installation. Dependency installation uses the network. |
-| `bun run benchmark` | Measures a local server under controlled conditions. See [performance](PERFORMANCE.md) for scope and limitations. |
+| `bun run benchmark` | Measures idle resource use with two synthetic conversations and discovery off. |
+| `bun run benchmark --discovery` | Verifies both subscriptions and one simulated DM match before sampling idle usage with SQLite open. See [performance](PERFORMANCE.md) for scope and limitations. |
 
 The suite checks both DM and server channel selection, time windows, blocked messages, consent failures and listener cleanup. macOS runs the local DM approval tests. Linux skips cases that require the macOS approval path. The packaged client still needs an eligible Discord app, a signed-in desktop client and the appropriate grants for real conversations.
 
