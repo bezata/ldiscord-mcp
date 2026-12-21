@@ -11,9 +11,8 @@ Search recent messages, catch up on selected chats and draft replies using the D
 <br />
 
 <!-- public-badges:start -->
-[![Package](https://img.shields.io/badge/npm-local_package-cb3837?logo=npm)](#install)
-[![Version](https://img.shields.io/badge/version-0.1.0-1e88e5)](package.json)
-[![Verification](https://img.shields.io/badge/checks-local_tests-246554?logo=github)](docs/TESTING.md)
+[![GitHub release](https://img.shields.io/github/v/release/bezata/ldiscord-mcp?color=1e88e5&label=release&logo=github&sort=semver)](https://github.com/bezata/ldiscord-mcp/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/bezata/ldiscord-mcp/ci.yml?branch=main&label=CI&logo=github)](https://github.com/bezata/ldiscord-mcp/actions/workflows/ci.yml)
 [![Release guide](https://img.shields.io/badge/release-guide-374151?logo=github)](docs/RELEASING.md)
 <!-- public-badges:end -->
 <!-- public-badges:live
@@ -53,20 +52,20 @@ For a request like this, the MCP looks up two approved IDs locally, asks Discord
 
 [**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client and live message traffic.
 
-**Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. A signed-in Discord desktop app alone cannot establish permission to read messages. The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
+**Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. The shared application has been tested with an eligible account. General availability is unverified. If you have your own eligible application, see [manual RPC setup](docs/ENVIRONMENT.md#manual-desktop-rpc). The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
 
 ## Install
 
 Use **Node.js 24+** on **macOS or Linux** with an available OS credential store. Open Discord desktop and sign in. The command starts with a lowercase **l**.
 
-**From a local package**, run these commands beside the compiled archive.
+**From GitHub**, download [ldiscord-mcp-0.1.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/ldiscord-mcp-0.1.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/SHA256SUMS). In the download folder, run
 
 ```sh
 npm install --global ./ldiscord-mcp-0.1.0.tgz
 ldiscord-mcp
 ```
 
-**After publication on npm**, start guided setup in one command with [npx](https://docs.npmjs.com/cli/v11/commands/npm-exec/).
+**From npm**, once version 0.1.0 is available on the registry, start guided setup with [npx](https://docs.npmjs.com/cli/v11/commands/npm-exec/).
 
 ```sh
 npx -y ldiscord-mcp@0.1.0
