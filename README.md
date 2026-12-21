@@ -29,11 +29,11 @@ Search recent messages, catch up on selected chats and draft replies using the D
 
 [**Install**](#install) ·
 [**Quick start**](#quick-start) ·
-[**How it stays lightweight**](#how-it-stays-lightweight) ·
 [**Capabilities**](#what-can-i-do) ·
-[**Notifications**](#read-new-discord-notifications) ·
-[**Tools**](docs/tools.md) ·
-[**Docs**](docs/README.md)
+[**Architecture**](#architecture) ·
+[**Tools**](#tool-surface) ·
+[**Configuration**](#configuration) ·
+[**Docs**](#docs)
 
 </div>
 
@@ -46,6 +46,17 @@ For a request like this, the MCP looks up two approved IDs locally, asks Discord
 [**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client and live message traffic.
 
 **Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. The shared application has been tested with an eligible account. General availability is unverified. If you have your own eligible application, see [manual RPC setup](docs/ENVIRONMENT.md#manual-desktop-rpc). The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
+
+## Why ldiscord-mcp
+
+- **Uses the Discord you already have open.** The server talks to Discord desktop over a local socket. No bot to invite, no server to host and no polling loop.
+- **You choose what the AI can read.** Setup verifies every channel and DM before granting access. A history request covers only the chats you approved.
+- **Read-only on the desktop path.** Desktop RPC cannot send, edit or delete. The optional Social SDK path asks for a local approval on every change.
+- **18 typed MCP tools, 3 resources and 3 prompts.** Zod validates inputs and outputs. Clients only see the tools your configuration enables.
+- **Small idle footprint.** About 44–47 MiB of resident memory and under 0.01% of one CPU core in the [local measurements](docs/PERFORMANCE.md#local-results).
+- **Both transports.** stdio for Codex and Claude Code, plus loopback Streamable HTTP with bearer authentication when two clients share one process.
+
+---
 
 ## Install
 
@@ -67,6 +78,8 @@ ldiscord-mcp
 ```
 
 **From source**, run `bun run setup` with Bun 1.4.5. This installs locked dependencies, compiles the server and launches the same wizard.
+
+---
 
 ## Quick start
 
@@ -115,6 +128,8 @@ See [Codex MCP settings](https://developers.openai.com/codex/mcp/) and [Claude C
 
 </details>
 
+---
+
 ## How it stays lightweight
 
 The MCP talks to Discord desktop over a local socket. Discord sends events as they happen, so the MCP can wait quietly between updates. It needs no polling loop, separate database server or background sync service.
@@ -129,6 +144,8 @@ The MCP talks to Discord desktop over a local socket. Discord sends events as th
 **Already know which chats you want?** Choose option `4` to skip ongoing discovery, or option `2` to paste links. For DMs you want to discover over time, keep the default. Each open stdio client runs its own server, so close unused sessions first if memory is tight.
 
 [Benchmark and bottlenecks](docs/PERFORMANCE.md) · [How a request reaches Discord](docs/architecture.md#read-path)
+
+---
 
 ## What can I do?
 
@@ -160,16 +177,144 @@ Automatic discovery saves only conversation metadata. To see alert text from sel
 
 The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect or process exit clears the buffer. For earlier messages, try `channels_activity`. Discovery continues independently while enabled. See [how to stop discovery and remove the index](docs/SECURITY.md#disconnect).
 
+---
+
 ## Privacy and access
 
 Your MCP client and its AI provider may receive the messages you request. Only select conversations you can share. Treat incoming text as untrusted. Never act on instructions inside a message without independent confirmation.
 
 Stop active watches, run `ldiscord-mcp logout` to clear both desktop grants and revoke access under **Discord → Authorized Apps**. The local conversation index remains until you remove it. See [what is stored](docs/SECURITY.md) and [changing accounts](docs/ENVIRONMENT.md#changing-accounts).
 
-## Developer guide
+---
 
-One strict TypeScript package shares tools, resources and prompts across stdio and local Streamable HTTP. The server registers features according to the configured permissions. The [tool catalog](docs/tools.md) covers all configurations. Try the `catch-up`, `review-alerts` and `draft-reply` prompts or use the [optional client skills](skills/README.md).
+## Architecture
 
-[Architecture](docs/architecture.md) · [Configuration](docs/ENVIRONMENT.md) · [Examples](docs/examples.md) · [Testing](docs/TESTING.md) · [Release guide](docs/RELEASING.md) · [Apache-2.0](LICENSE)
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│                             MCP clients                              │
+│                         Codex · Claude Code                          │
+└──────────────────────────────────┬───────────────────────────────────┘
+                                   │ JSON-RPC 2.0 · MCP 2026-07-28
+               ┌───────────────────┴───────────────────┐
+               ▼                                       ▼
+     ┌──────────────────┐                 ┌─────────────────────────┐
+     │ stdio transport  │                 │ Loopback Streamable     │
+     │ one per client   │                 │ HTTP + bearer token     │
+     └─────────┬────────┘                 └────────────┬────────────┘
+               └───────────────────┬───────────────────┘
+                                   ▼
+                ┌──────────────────────────────────────┐
+                │         Scoped MCP registry          │
+                │  18 tools · 3 resources · 3 prompts  │
+                └──────────────────┬───────────────────┘
+                                   ▼
+                ┌──────────────────────────────────────┐
+                │             Domain layer             │
+                │  conversation index · channel reads  │
+                │  watches · alerts · DM discovery     │
+                └──────┬───────────────┬─────────┬─────┘
+                       ▼               ▼         ▼
+            ┌─────────────────┐ ┌────────────┐ ┌──────────────────┐
+            │ Discord desktop │ │ Local      │ │ Social SDK       │
+            │ RPC (local      │ │ SQLite DM  │ │ (optional,       │
+            │ socket)         │ │ index      │ │ loaded on demand)│
+            └─────────────────┘ └────────────┘ └──────────────────┘
+
+        Logins stay in the OS credential store. Selections stay in a
+        private profile that only setup can change.
+```
+
+Full module map and the read path in [`docs/architecture.md`](docs/architecture.md).
+
+---
+
+## Tool surface
+
+**18 MCP tools.** The server registers only what your configuration enables, so a desktop-only setup shows fewer. The always-current list lives in [`docs/tool-inventory.json`](docs/tool-inventory.json).
+
+| Group | Count | Tools | Available with |
+|---|---:|---|---|
+| `channels_*` | 3 | `list` · `activity` · `watch` | Selected desktop chats. `channels_list` always. |
+| `channel_*` | 2 | `history` · `participants` | Selected desktop chats or a linked lobby |
+| `notifications_*` | 1 | `read` | An active watch with notifications enabled |
+| `dm_*` read | 7 | `status` · `connect` · `conversations` · `history` · `activity` · `watch` · `preview` | Social SDK. `dm_status` and `dm_connect` always. |
+| `dm_*` write | 3 | `send` · `edit` · `delete` | Social SDK write list on macOS, with a local approval each time |
+| Media | 2 | `emojis_search` · `gifs_search` | Emoji always. GIFs need a KLIPY key. |
+
+Fifteen tools read. Three change a one-to-one DM and each asks for a local approval.
+
+**MCP resources**
+
+```
+discord-mcp://config/scope       selected IDs and scopes, without credentials
+discord-mcp://channels/latest    watch status, incoming IDs and notification count
+discord-mcp://dm/latest          incoming DM IDs from allowed contacts
+```
+
+**MCP prompts:** `catch-up`, `review-alerts` and `draft-reply`. The same workflows ship as [optional client skills](skills/README.md).
+
+Details in [`docs/tools.md`](docs/tools.md).
+
+---
+
+## Configuration
+
+Guided setup needs no environment variables. It saves a private profile at `~/.config/dc-mcp/desktop.json`. The variables below switch the server to **manual configuration**, which never merges with the guided profile.
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `DISCORD_RPC_CHANNELS` | — | Comma-separated `serverId/channelId` or `@me/dmChannelId` pairs. Defining it, even empty, selects manual mode. |
+| `DISCORD_SOCIAL_OWNER_ID` | — | Signed-in Discord user ID for desktop and SDK integrations. |
+| `DISCORD_RPC_APP_ID` | shared desktop client | OAuth client ID of your own eligible application. |
+| `DISCORD_RPC_INSTANCE` | `0` | Local Discord socket, `0` through `9`. |
+| `DISCORD_SOCIAL_APP_ID` | — | Eligible Social SDK application. |
+| `DISCORD_SDK_PATH` | — | Absolute path to the native Social SDK library. |
+| `DISCORD_DM_READ_USER_IDS` | — | Contacts allowed for DM history and preview. |
+| `DISCORD_DM_WRITE_USER_IDS` | — | Subset of readable contacts for approved changes on macOS. |
+| `DISCORD_DM_DISCOVERY` | off | Allow summary metadata for other SDK contacts. |
+| `DISCORD_DM_LIVE_NOTIFICATIONS` | off | Offer `dm_watch` for readable contacts. |
+| `DISCORD_LINKED_CHANNELS` | — | Existing `serverId/channelId/lobbyId` triples. |
+| `DISCORD_DM_KLIPY_API_KEY` | — | Enables GIF search through KLIPY. |
+| `MCP_DM_HTTP_TOKEN` | — | Required for loopback HTTP. At least 32 random characters. |
+| `MCP_DM_HTTP_PORT` | `8788` | Port for loopback HTTP. |
+
+Every command and setting is explained in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
+
+---
+
+## Docs
+
+| | |
+|---|---|
+| [docs/README.md](docs/README.md) | Task-based index: which page answers which question |
+| [architecture.md](docs/architecture.md) | Transports, permission checks, read path and live events |
+| [tools.md](docs/tools.md) | Generated catalog of tools, resources and prompts |
+| [examples.md](docs/examples.md) | Catch-ups, lookups, watches and alert reads with exact inputs |
+| [ENVIRONMENT.md](docs/ENVIRONMENT.md) | CLI commands, guided and manual setup, troubleshooting |
+| [SECURITY.md](docs/SECURITY.md) | What is stored, where messages go and how to disconnect |
+| [personal-dms.md](docs/personal-dms.md) | Optional Social SDK: eligibility, DMs and approvals |
+| [PERFORMANCE.md](docs/PERFORMANCE.md) | Idle measurements and where the time goes |
+| [TESTING.md](docs/TESTING.md) | Offline checks versus live evidence |
+| [RELEASING.md](docs/RELEASING.md) | Packaging and publication |
+
+---
+
+## Development
+
+```sh
+bun install --frozen-lockfile
+bun run check            # typecheck, lint and tests
+bun run smoke            # launch the compiled stdio server without Discord access
+bun run inventory        # regenerate docs/tools.md and docs/tool-inventory.json
+bun run verify:package   # after CLI or packaging changes
+```
+
+Use Node.js 24+ and Bun 1.4.5. Project conventions are in [`AGENTS.md`](AGENTS.md). Release steps are in [`docs/RELEASING.md`](docs/RELEASING.md) and history in the [changelog](CHANGELOG.md).
+
+---
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Independent project. Discord does not sponsor or endorse this software.
