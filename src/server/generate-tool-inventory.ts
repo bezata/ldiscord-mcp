@@ -1,15 +1,29 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { prompts } from "./prompts.ts";
 import { toolRegistry } from "./registry.ts";
+import { resources } from "./resources.ts";
 
-const inventory = toolRegistry.map(({ name, title, description, scope, annotations }) => ({
+const inventory = toolRegistry.map(({ name, title, description, scope, annotations, example }) => ({
   name,
   title,
   description,
   scope,
   annotations,
+  example,
 }));
 await writeFile("docs/tool-inventory.json", `${JSON.stringify(inventory, null, 2)}\n`);
+
+let readme = await readFile("README.md", "utf8");
+for (const [label, total] of Object.entries({
+  MCP_tools: inventory.length,
+  resources: resources.length,
+  prompts: prompts.length,
+})) {
+  const badge = new RegExp(`(https://img\\.shields\\.io/badge/${label}-)\\d+(-)`, "g");
+  if (readme.match(badge)?.length !== 1) throw Error(`Expected a single ${label} badge`);
+  readme = readme.replace(badge, (_, prefix, suffix) => prefix + total + suffix);
+}
+await writeFile("README.md", readme);
 
 const availability = {
   personal: "Always",
@@ -28,22 +42,22 @@ const lines = [
   "",
   `The catalog contains ${inventory.length} tools. Clients only see tools enabled by the local [configuration](ENVIRONMENT.md). Tool availability alone cannot establish account access.`,
   "",
+  "The examples use fictional IDs. Validate the recipient and permissions before use. Session controls manage local connections and watches. Only the three write tools can change a Discord message.",
+  "",
   "## Tools",
   "",
-  "| Tool | Available with | Action | Behavior |",
-  "| --- | --- | --- | --- |",
+  "| Tool | Available with | Action | Behavior | Example input |",
+  "| --- | --- | --- | --- | --- |",
   ...inventory.map(
     (t) =>
-      `| \`${t.name}\` | ${availability[t.scope]} | ${t.annotations.readOnlyHint ? "Read" : "Write with approval"} | ${t.description.replaceAll("|", "\\|")} |`,
+      `| \`${t.name}\` | ${availability[t.scope]} | ${t.annotations.readOnlyHint ? "Read" : t.scope === "personalWrite" ? "Write with approval" : "Session"} | ${t.description.replaceAll("|", "\\|")} | \`${JSON.stringify(t.example)}\` |`,
   ),
   "",
   "## Resources",
   "",
   "| URI | Available with | Data |",
   "| --- | --- | --- |",
-  "| `discord-mcp://config/scope` | Always | Selected IDs and scopes, without credentials |",
-  "| `discord-mcp://channels/latest` | Selected desktop chats | Watch status, incoming IDs and notification count |",
-  "| `discord-mcp://dm/latest` | Social SDK live events | Incoming DM IDs from allowed contacts |",
+  ...resources.map((r) => `| \`${r.uri}\` | ${r.availability} | ${r.description} |`),
   "",
   "## Prompts",
   "",

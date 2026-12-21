@@ -1,6 +1,6 @@
 {
   "name": "ldiscord-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lightweight personal Discord MCP for Codex and Claude. Search selected chats, draft replies and send optional alerts to Claude Code, Gemini CLI sessions via Antigravity, or Dot.",
   "type": "module",
   "mcpName": "io.github.bezata/ldiscord-mcp",
@@ -78,7 +78,7 @@
     "doctor": "bun run build && node dist/server/setup.js --check",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server/stdio.js",
-    "test": "bun run build && node --test tests/*.test.ts",
+    "test": "bun run build && node --test tests/*.test.ts tests/*.test.mjs",
     "smoke": "bun run build && node scripts/smoke.ts",
     "smoke:dm": "bun run build && node scripts/smoke.ts --dm",
     "lint": "biome check src tests scripts",
@@ -97,10 +97,9 @@
     "smoke:channels": "bun run build && node scripts/smoke.ts --channels",
     "bundle:mcpb": "bun run build && node scripts/verify-package.ts --mcpb",
     "verify:package": "node scripts/verify-package.ts",
-    "badges:live": "node scripts/live-badges.ts",
     "benchmark": "bun run build && node scripts/benchmark.ts",
     "prepack": "bun run build",
-    "prepublishOnly": "bun run check && bun run verify:package",
+    "prepublishOnly": "node -e \"console.error('Publish only the verified archive through the Release workflow. See docs/RELEASING.md.'); process.exit(1)\"",
     "test:compat": "bun run build && node --test tests/transport-compatibility.test.ts tests/http.test.ts"
   },
   "dependencies": {

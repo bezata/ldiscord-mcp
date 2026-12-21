@@ -54,7 +54,9 @@ export function createServer(env: Config, context = createDomainContext(env), mo
           const text =
             error instanceof ToolError
               ? error.message
-              : "Request failed or the response was invalid. Check configuration and permissions. Verify delivery before retrying a write.";
+              : tool.scope === "personalWrite"
+                ? "Discord could not confirm the change. Check the conversation directly. Never automatically retry a write."
+                : "Request failed or returned invalid data. Check the selected account, permissions and connection.";
           return { isError: true, content: [{ type: "text" as const, text }] };
         }
       },

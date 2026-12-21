@@ -16,17 +16,17 @@ An explicit watch can run alongside discovery and open another connection. Neith
 
 ## Local results
 
-Five fresh starts per mode on Apple silicon, macOS, Node.js 26.15.1, 20 December 2026. Each server had one synthetic server channel and one synthetic DM. Both modes left the explicit watch off. Each cell shows the **median** followed by the range.
+Five fresh starts per mode on Apple silicon, macOS, Node.js 26.15.1, 21 December 2026. Each server had one synthetic server channel and one synthetic DM. Both modes left the explicit watch off. Each cell shows the **median** followed by the range.
 
 | Metric | Discovery off | Simulated discovery on |
 | --- | ---: | ---: |
-| Time to list tools | **194.4 ms** (186.2–250.1 ms) | **196.1 ms** (191.6–204.0 ms) |
-| Idle CPU, share of one core | **0.0038%** (0.0022–0.0161%) | **0.0024%** (0.0011–0.0040%) |
-| Resident memory | **43.9 MiB** (43.0–44.0 MiB) | **46.7 MiB** (46.7–46.8 MiB) |
+| Time to list tools | **194.0 ms** (188.0–212.5 ms) | **202.5 ms** (192.2–213.9 ms) |
+| Idle CPU, share of one core | **0.0054%** (0.0043–0.0155%) | **0.0021%** (0.0010–0.0083%) |
+| Resident memory | **43.7 MiB** (43.3–43.7 MiB) | **46.1 MiB** (45.8–47.1 MiB) |
 
-Over ten idle seconds, median CPU time was **0.384 ms** with discovery off and **0.238 ms** with the simulated listener. The ranges overlap, and timer noise matters at this scale. Treat both results as low idle use. These runs cannot tell you which mode uses less CPU or how much a busy chat will cost.
+Over ten idle seconds, median CPU time was **0.545 ms** with discovery off and **0.210 ms** with the simulated listener. The ranges overlap, and timer noise matters at this scale. Treat both results as low idle use. These runs cannot tell you which mode uses less CPU or how much a busy chat will cost.
 
-The simulated listener used **2.8 MiB more resident memory** at the median. That difference includes startup work, a test credential provider and SQLite. Both modes measured only the MCP server process. Discord desktop, the AI client and the benchmark driver are excluded.
+The simulated listener used **2.4 MiB more resident memory** at the median. That difference includes startup work, a test credential provider and SQLite. Both modes measured only the MCP server process. Discord desktop, the AI client and the benchmark driver are excluded.
 
 ## Where the time goes
 

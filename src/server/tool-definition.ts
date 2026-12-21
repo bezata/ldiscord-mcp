@@ -17,6 +17,8 @@ type Definition<I extends z.ZodObject, O extends z.ZodObject> = {
   description: string;
   scope: Scope;
   inputSchema: I;
+  example: z.input<I>;
+  changesSession?: boolean;
   outputSchema: O;
   external?: boolean;
   destructive?: boolean;
@@ -24,13 +26,14 @@ type Definition<I extends z.ZodObject, O extends z.ZodObject> = {
   handler: (context: RequestContext, args: z.output<I>) => z.input<O> | Promise<z.input<O>>;
 };
 export function tool<I extends z.ZodObject, O extends z.ZodObject>(d: Definition<I, O>) {
-  const read = d.scope !== "personalWrite";
+  const read = d.scope !== "personalWrite" && !d.changesSession;
   return {
     name: d.name,
     title: d.title,
     description: d.description,
     scope: d.scope,
-    inputSchema: d.inputSchema as z.ZodObject,
+    inputSchema: d.inputSchema.meta({ examples: [d.example] }) as z.ZodObject,
+    example: d.example,
     outputSchema: d.outputSchema as z.ZodObject,
     annotations: {
       readOnlyHint: read,

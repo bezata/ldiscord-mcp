@@ -2,27 +2,25 @@
 
 # ldiscord-mcp
 
-**A lightweight Discord MCP for Codex and Claude Code**
+**Read selected Discord conversations with Codex or Claude Code**
 
-Search recent messages, catch up on selected chats and draft replies using the Discord desktop app you already have open.
-
-**Why is a DM missing?** Discord desktop RPC can open a known conversation but cannot list your DM inbox. The default setup learns IDs from new notifications and channel events while the MCP is running. For a quiet DM, [paste one link during setup](#finding-conversations-without-links).
+Search recent messages and draft replies using Discord desktop. Optional alerts work with Claude Code, Gemini through Antigravity, and Dot.
 
 <br />
 
 [![npm version](https://img.shields.io/npm/v/ldiscord-mcp?color=cb3837&label=npm&logo=npm)](https://www.npmjs.com/package/ldiscord-mcp)
-[![npm downloads](https://img.shields.io/npm/dt/ldiscord-mcp?color=cb3837&label=downloads&logo=npm)](https://www.npmjs.com/package/ldiscord-mcp)
 [![GitHub release](https://img.shields.io/github/v/release/bezata/ldiscord-mcp?color=1e88e5&label=release&logo=github&sort=semver)](https://github.com/bezata/ldiscord-mcp/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/bezata/ldiscord-mcp/ci.yml?branch=main&label=CI&logo=github)](https://github.com/bezata/ldiscord-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache_2.0-1e88e5)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-357a38?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](docs/architecture.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://github.com/bezata/ldiscord-mcp/blob/main/tsconfig.json)
 [![Discord](https://img.shields.io/badge/Discord-desktop_RPC-5865f2?logo=discord&logoColor=white)](https://docs.discord.com/developers/topics/rpc)
 
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-334155)](https://modelcontextprotocol.io)
-[![MCP tools](https://img.shields.io/badge/MCP_tools-18-1e88e5)](docs/tools.md)
-[![MCP resources](https://img.shields.io/badge/resources-3-1e88e5)](docs/tools.md)
-[![MCP prompts](https://img.shields.io/badge/prompts-3-1e88e5)](docs/tools.md)
+[![MCP tools](https://img.shields.io/badge/MCP_tools-18-1e88e5)](docs/tools.md#tools)
+[![MCP resources](https://img.shields.io/badge/resources-3-1e88e5)](docs/tools.md#resources)
+[![MCP prompts](https://img.shields.io/badge/prompts-3-1e88e5)](docs/tools.md#prompts)
+[![Glama grade](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
 [![Transports](https://img.shields.io/badge/transport-stdio_%2B_loopback_HTTP-334155)](docs/architecture.md)
 
 <br />
@@ -34,7 +32,8 @@ Search recent messages, catch up on selected chats and draft replies using the D
 [**Architecture**](#architecture) ·
 [**Tools**](#tool-surface) ·
 [**Configuration**](#configuration) ·
-[**Docs**](#docs)
+[**Missing a DM?**](#finding-conversations-without-links) ·
+[**Docs**](docs/README.md)
 
 [![ldiscord-mcp MCP server](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/card.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
 
@@ -46,17 +45,17 @@ Search recent messages, catch up on selected chats and draft replies using the D
 
 For a request like this, the MCP looks up two approved IDs locally, asks Discord for each chat’s recent messages and filters them by time. The history request covers only those two chats. Desktop access is read-only and requires no bot installation in your servers.
 
-[**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client, live message traffic and the optional push processes.
+[**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.7 MiB** with discovery off and **46.1 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client, live message traffic and the optional push processes.
 
-**Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. The shared application has been tested with an eligible account. General availability is unverified. If you have your own eligible application, see [manual RPC setup](docs/ENVIRONMENT.md#manual-desktop-rpc). The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
+**Check eligibility first.** Discord [restricts unapproved RPC apps to testers](https://docs.discord.com/developers/topics/rpc#restrictions). Both the application and your account need [access to the requested scopes](https://docs.discord.com/developers/topics/oauth2). The shared application has been tested with an eligible account. General availability is unverified. If you have your own eligible application, see [manual RPC setup](docs/ENVIRONMENT.md#manual-desktop-rpc). The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
 
 ## Why ldiscord-mcp
 
 - **Uses the Discord you already have open.** The server talks to Discord desktop over a local socket. No bot to invite, no server to host and no polling loop.
 - **You choose what the AI can read.** Setup verifies every channel and DM before granting access. A history request covers only the chats you approved.
 - **Read-only on the desktop path.** Desktop RPC cannot send, edit or delete. The optional Social SDK path asks for a local approval on every change.
-- **18 typed MCP tools, 3 resources and 3 prompts.** Zod validates inputs and outputs. Clients only see the tools your configuration enables.
-- **Small idle footprint.** About 44–47 MiB of resident memory and under 0.01% of one CPU core in the [local measurements](docs/PERFORMANCE.md#local-results).
+- **A [permission-based tool catalog](docs/tools.md).** A fresh install offers four tools, one resource and three prompts. Selecting chats enables reads. Every tool has a typed input, an example and a validated response.
+- **Small idle footprint.** About 44–46 MiB of resident memory and under 0.01% of one CPU core in the [local measurements](docs/PERFORMANCE.md#local-results).
 - **Both transports.** stdio for Codex and Claude Code, plus loopback Streamable HTTP with bearer authentication when two clients share one process.
 
 ---
@@ -65,22 +64,24 @@ For a request like this, the MCP looks up two approved IDs locally, asks Discord
 
 Use **Node.js 24+** on **macOS or Linux** with an available OS credential store. Open Discord desktop and sign in. The command starts with a lowercase **l**.
 
-**Run the setup wizard** from [npm](https://www.npmjs.com/package/ldiscord-mcp) in your terminal.
+**Run this in a terminal** to start the [npm](https://www.npmjs.com/package/ldiscord-mcp) setup wizard.
 
 ```sh
-npx -y ldiscord-mcp@0.2.0
+npx -y ldiscord-mcp@latest setup
 ```
 
-To use the examples below without a global install, replace `ldiscord-mcp` with `npx -y ldiscord-mcp@0.2.0`. For example, run `npx -y ldiscord-mcp@0.2.0 codex` for a temporary session.
+Choose your chats, register your client and restart it. Ask “Which Discord chats have I approved?” If a chat is missing, [find it by notification or link](#finding-conversations-without-links). Discord desktop cannot return your whole DM inbox.
 
-**For a global install from GitHub**, download [ldiscord-mcp-0.2.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.2.0/ldiscord-mcp-0.2.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.2.0/SHA256SUMS). In the download folder, run
+For the commands below, replace `ldiscord-mcp` with `npx -y ldiscord-mcp@latest` unless you installed globally. Setup registers the exact package version you ran.
 
-```sh
-npm install --global ./ldiscord-mcp-0.2.0.tgz
-ldiscord-mcp
-```
+<details>
+<summary>Other ways to install</summary>
 
-**From source**, run `bun run setup` with Bun 1.4.5. This installs locked dependencies, compiles the server and launches the same wizard.
+- **Global CLI** · Run `npm install --global ldiscord-mcp@latest`, then `ldiscord-mcp setup`.
+- **Desktop extension** · Run the setup wizard first and skip client registration. Download the matching `.mcpb` and `SHA256SUMS` from the [latest GitHub release](https://github.com/bezata/ldiscord-mcp/releases/latest). Compare the bundle's SHA-256 before opening it with a compatible client. The macOS arm64 and Linux x64 bundles contain platform-specific native modules. Use npm on other supported machines.
+- **From source** · Run `bun run setup` with Bun 1.4.5. This installs locked dependencies, compiles the server and launches the same wizard.
+
+</details>
 
 ---
 
@@ -92,7 +93,7 @@ ldiscord-mcp
 
 ```text
   ╭─────────╮
-  │  •   •  │   ldiscord-mcp  v0.2.0
+  │  •   •  │   ldiscord-mcp  v0.2.1
   ╰──╮  ╭───╯   Discord for Codex & Claude
      ╰──╯
 
@@ -184,7 +185,7 @@ The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect o
 
 ## Push alerts
 
-**New in 0.2.0** · Send a notice like “New Discord message in team” without sending the message text, author or raw Discord IDs. You choose the alias and the destination. Each mode runs separately from the normal MCP client.
+Send a notice like “New Discord message in team” without sending the message text, author or raw Discord IDs. You choose the alias and the destination. Each mode runs separately from the normal MCP client.
 
 | Destination | Command | What you need |
 | --- | --- | --- |
@@ -195,7 +196,7 @@ The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect o
 Try a local preview first. Choose a channel in guided setup, replace `#general` with its exact name, then run the command below. Incoming notices print in the terminal until you press Ctrl-C. This preview does not call a model.
 
 ```sh
-LDISCORD_ROUTES='team=#general' npx -y ldiscord-mcp@0.2.0 gemini-stream
+LDISCORD_ROUTES='team=#general' npx -y ldiscord-mcp@latest gemini-stream
 ```
 
 Discord and the listener must stay open. Only verified conversations are eligible. A discovered DM still needs selection in setup. These modes send notices only. Use the regular MCP tools to request message content separately. [Set up a receiver and check delivery](docs/push.md).
@@ -253,7 +254,7 @@ Full module map and the read path in [`docs/architecture.md`](docs/architecture.
 
 ## Tool surface
 
-**18 MCP tools.** The server registers only what your configuration enables, so a desktop-only setup shows fewer. The always-current list lives in [`docs/tool-inventory.json`](docs/tool-inventory.json).
+The badges count the entire [generated catalog](docs/tool-inventory.json). Before setup, `channels_list` is empty, `dm_status` reports the optional Social SDK configuration, `dm_connect` explains what is missing, and `emojis_search` works offline. The server only registers history tools after a selection is configured.
 
 | Group | Count | Tools | Available with |
 |---|---:|---|---|
@@ -264,7 +265,7 @@ Full module map and the read path in [`docs/architecture.md`](docs/architecture.
 | `dm_*` write | 3 | `send` · `edit` · `delete` | Social SDK write list on macOS, with a local approval each time |
 | Media | 2 | `emojis_search` · `gifs_search` | Emoji always. GIFs need a KLIPY key. |
 
-Fifteen tools read. Three change a one-to-one DM and each asks for a local approval.
+Read tools leave messages unchanged. Three session controls manage connections or watches. Only `dm_send`, `dm_edit` and `dm_delete` can change messages and each asks for local approval.
 
 **MCP resources**
 
@@ -305,14 +306,18 @@ Every command and setting is explained in [`docs/ENVIRONMENT.md`](docs/ENVIRONME
 
 ---
 
-## Try it on Glama
+## Directory and troubleshooting
 
-[![ldiscord-mcp MCP server](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
+The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) shows the current public assessment. A hosted inspection can see the unconfigured catalog. It cannot read your local Discord conversations. Run setup and the server on the same computer as Discord.
 
-The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) lets you look before you install.
+| Symptom | Next check |
+| --- | --- |
+| Four tools and no history | Run `ldiscord-mcp setup`, select a chat and restart the client. Check for [manual overrides](docs/ENVIRONMENT.md#guided-or-manual-configuration). |
+| A quiet DM never appears | [Paste a message link](#finding-conversations-without-links) in the default picker. Muted and earlier alerts may never reach the listener. |
+| Discord refuses access | Run `ldiscord-mcp doctor`. Check the signed-in account and application eligibility. A successful connection alone cannot prove read access. |
+| Alerts are missing | Check `channels_watch` status and [delivery requirements](docs/push.md#verify-delivery). A subscription acknowledgement does not establish delivery. |
 
-- Browse the server's tools and check its quality score.
-- Test the tool list online with [MCP Inspector](https://glama.ai/mcp/inspector). Reading messages still needs Discord desktop on your own computer.
+[Full troubleshooting guide](docs/ENVIRONMENT.md#troubleshooting) · [Offline discovery check](docs/TESTING.md#credential-free-discovery)
 
 ---
 
@@ -340,11 +345,11 @@ The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) lets you l
 bun install --frozen-lockfile
 bun run check            # typecheck, lint and tests
 bun run smoke            # launch the compiled stdio server without Discord access
-bun run inventory        # regenerate docs/tools.md and docs/tool-inventory.json
+bun run inventory        # refresh README counts and generated tool references
 bun run verify:package   # after CLI or packaging changes
 ```
 
-Use Node.js 24+ and Bun 1.4.5. Project conventions are in [`AGENTS.md`](AGENTS.md). Release steps are in [`docs/RELEASING.md`](docs/RELEASING.md) and history in the [changelog](CHANGELOG.md).
+Use Node.js 24+ and Bun 1.4.5. Project conventions are in [`AGENTS.md`](https://github.com/bezata/ldiscord-mcp/blob/main/AGENTS.md). Release steps are in [`docs/RELEASING.md`](docs/RELEASING.md) and history in the [changelog](CHANGELOG.md).
 
 ---
 

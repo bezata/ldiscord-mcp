@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { contact, label } from "../domain/conversation-index.ts";
 import { range } from "./messages.ts";
-import { count, id } from "./primitives.ts";
+import { activityLimit, count, id, messageCursor, messageQuery, pageOffset } from "./primitives.ts";
 
 const channel = {
   guildId: z.union([id, z.literal("@me")]).describe("Server ID or @me for a one-to-one desktop DM"),
@@ -9,11 +9,19 @@ const channel = {
   source: z.enum(["rpc", "linked"]),
   lobbyId: id.optional(),
 };
-const cursor = { channelId: id, afterId: id.optional(), before: id.optional() };
+const channelId = id.describe(
+  "Approved decimal conversation ID from channels_list, including for desktop DMs.",
+);
+const cursor = { channelId, ...messageCursor };
 const queryName = z.string().trim().min(1).max(256).optional();
 export const channelListArgs = z.strictObject({
-  query: queryName,
-  kind: z.enum(["dm", "guild"]).optional(),
+  query: queryName.describe(
+    "Channel or person name fragment, or exact decimal ID. Use an exact DM name or ID to count pending matches.",
+  ),
+  kind: z
+    .enum(["dm", "guild"])
+    .optional()
+    .describe("Choose dm for desktop one-to-one chats or guild for server channels. Omit for both."),
 });
 export const channelList = z.object({
   dmDiscovery: z
@@ -25,10 +33,10 @@ export const channelList = z.object({
   channels: z.array(z.object({ ...channel, name: label.optional(), peer: contact.optional() })),
 });
 export const participantArgs = z.strictObject({
-  channelId: id,
-  query: queryName,
+  channelId,
+  query: queryName.describe("Author username or display name fragment, or exact decimal user ID."),
   ...range,
-  offset: z.int().min(0).default(0),
+  offset: pageOffset,
   limit: count,
 });
 export const participantResult = z.object({
@@ -49,7 +57,7 @@ export const participantResult = z.object({
 export const channelArgs = z.strictObject({
   ...cursor,
   ...range,
-  query: z.string().trim().min(1).max(512).optional(),
+  query: messageQuery,
   limit: count,
 });
 export const channelPage = z.object({
@@ -76,8 +84,15 @@ export const channelPage = z.object({
 });
 export const activityArgs = z.strictObject({
   ...range,
-  channels: z.array(z.strictObject(cursor)).min(1).max(8).optional(),
-  limit: z.int().min(1).max(20).default(10),
+  channels: z
+    .array(z.strictObject(cursor))
+    .min(1)
+    .max(8)
+    .optional()
+    .describe(
+      "Distinct approved conversations and optional per-chat cursors. Omit only if at most eight are configured.",
+    ),
+  limit: activityLimit,
 });
 export const activityResult = z.object({
   channels: z.array(channelPage),
@@ -85,8 +100,15 @@ export const activityResult = z.object({
 });
 export const notificationArgs = z.strictObject({
   ...range,
-  channelId: id.optional(),
-  limit: z.int().min(1).max(100).default(15),
+  channelId: id
+    .optional()
+    .describe("Decimal channel ID from the active watch. Omit for all watched chats."),
+  limit: z
+    .int()
+    .min(1)
+    .max(100)
+    .default(15)
+    .describe("Maximum buffered alerts to return across matching chats."),
 });
 export const notificationItem = z.object({
   channelId: id,

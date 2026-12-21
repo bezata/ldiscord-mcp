@@ -24,7 +24,8 @@ export const personalTools = [
     title: "Search KLIPY",
     scope: "klipy",
     description:
-      "Search KLIPY using a non-sensitive query. Show Powered by KLIPY and links in provider order. Use the chosen URL with dm_preview.",
+      "Send a public query to KLIPY to find GIFs. Keep private conversation details out of the query. Display Powered by KLIPY and links in provider order. Pass the chosen url to dm_preview.",
+    example: { query: "waving cat", page: 1 },
     inputSchema: gifArgs,
     outputSchema: gifResult,
     handler: gifs,
@@ -35,7 +36,8 @@ export const personalTools = [
     scope: "personal",
     external: false,
     description:
-      "Offline configuration and connection status for the personal account. Does not log in or read messages.",
+      "Inspect optional Social SDK setup locally before using dm_connect. Returns session state, allowed contact IDs and feature flags without logging in or reading messages. For desktop chats and discovery use channels_list.",
+    example: {},
     inputSchema: empty,
     outputSchema: personalStatus,
     handler: (ctx) => ({
@@ -48,8 +50,11 @@ export const personalTools = [
     name: "dm_connect",
     title: "Verify the linked Discord account",
     scope: "personal",
+    changesSession: true,
+    idempotent: true,
     description:
-      "Resume the stored Social SDK login and check the owner's identity. Run ldiscord-mcp dm-login separately to sign in.",
+      "Resume a saved Social SDK session and return the verified account ID and username. Reuses the open session. Requires prior ldiscord-mcp dm-login in a terminal. Skip this for desktop RPC and use channels_list instead.",
+    example: {},
     inputSchema: empty,
     outputSchema: z.object({ id, username: z.string() }),
     handler: (ctx) => ctx.personal.connect(ctx.signal),
@@ -59,7 +64,8 @@ export const personalTools = [
     title: "List personal conversations",
     scope: "personalList",
     description:
-      "SDK conversation summaries by time of latest activity, including outgoing. Discovery grants metadata only. Last activity is derived from the latest message ID and does not indicate unread state.",
+      "List Social SDK contacts by latest activity, including outgoing messages. Discovery allows summaries only. Check readable before requesting history. Activity time comes from the latest message ID and cannot establish unread status.",
+    example: { lastMinutes: 60 },
     inputSchema: conversations,
     outputSchema: conversationResult,
     handler: (ctx, a) => ctx.personal.list(a, ctx.signal),
@@ -69,7 +75,8 @@ export const personalTools = [
     title: "Read or search recent DMs",
     scope: "personalRead",
     description:
-      "Recent one-to-one messages for one authorized user ID, newest first. Optional substring query. Up to 200 SDK messages in the last 72 hours. Page using nextBefore as before with the same window. History requires both people to have played the game.",
+      "Search recent Social SDK messages for one readable contact, newest first. Both people must have played the game. Coverage is limited to 200 messages over 72 hours. Use channel_history for desktop DMs.",
+    example: { userId: "700", query: "tomorrow" },
     inputSchema: dmHistory,
     outputSchema: dmPage,
     handler: (ctx, a) => ctx.personal.history(a, ctx.signal),
@@ -79,7 +86,8 @@ export const personalTools = [
     title: "Check incoming personal DMs",
     scope: "personalRead",
     description:
-      "Check up to eight DM peers. Defaults to one hour or the SDK window with afterId. Keep a fixed time range while paging. Save the first newestId after exhausting nextBefore. Unavailable peers could not be checked. Does not update read state.",
+      "Check incoming Social SDK messages without changing read state. Defaults to one hour or the SDK window with afterId. Check unavailable for failed contacts. Keep time bounds fixed while paging and save the first newestId after exhausting nextBefore.",
+    example: { peers: [{ userId: "700" }], lastMinutes: 60 },
     inputSchema: dmActivity,
     outputSchema: dmActivityResult,
     handler: (ctx, a) => ctx.personal.activity(a, ctx.signal),
@@ -88,8 +96,11 @@ export const personalTools = [
     name: "dm_watch",
     title: "Listen for incoming DMs",
     scope: "personalLive",
+    changesSession: true,
+    idempotent: true,
     description:
-      "Start listening for eligible incoming DM events. Subscribe to the resource returned for the latest IDs only. Check dm_activity to recover missed events.",
+      "On request, start or reuse a listener for readable Social SDK contacts until the session ends. Subscribe to the returned resource for latest incoming IDs. Recover missed messages with dm_activity. Use channels_watch for desktop chats.",
+    example: {},
     inputSchema: empty,
     outputSchema: z.object({ uri: z.string(), state: z.string() }),
     handler: (ctx) => ctx.personal.watch(ctx.signal),
@@ -99,7 +110,9 @@ export const personalTools = [
     title: "Choose a Unicode emoji",
     scope: "personal",
     external: false,
-    description: "Search Unicode emoji and skin tones locally. Insert text into your DM.",
+    description:
+      "Find Unicode emoji and skin tone variants in the local catalog. Use the returned text in a draft or continue with nextOffset. This tool sends nothing and adds no reactions.",
+    example: { query: "wave", tone: 3, limit: 5 },
     inputSchema: emojiArgs,
     outputSchema: emojiResult,
     handler: (_, a) => pickEmoji(a),
@@ -110,7 +123,8 @@ export const personalTools = [
     scope: "personalRead",
     external: false,
     description:
-      "Preview a text reply, Unicode emoji or KLIPY GIF link to a user. No send or approval. The Social SDK cannot attach a Discord reply reference.",
+      "Validate a local draft for a readable Social SDK contact. Returns the exact combined text and write eligibility without approval or sending. The SDK cannot attach a native reply reference.",
+    example: { userId: "700", content: "See you tomorrow!" },
     inputSchema: dmDraft,
     outputSchema: dmDraftResult,
     handler: (ctx, a) => ctx.personal.preview(a),
@@ -120,7 +134,8 @@ export const personalTools = [
     title: "Request a personal DM send",
     scope: "personalWrite",
     description:
-      "For an explicit user request only. Show a local approval for one exact DM as the linked account. Never batch, auto-reply or retry. Text and GIF URLs only.",
+      "Send one Social SDK DM only on explicit user request. Verify the recipient and exact text with dm_preview first. Requires a local approval each time. Returns a message ID on success. Never batch or retry, as duplicate sends are possible.",
+    example: { userId: "700", content: "See you tomorrow!" },
     inputSchema: dmDraft,
     outputSchema: dmReceipt,
     handler: (ctx, a) => ctx.personal.change("send", a, ctx.signal),
@@ -131,7 +146,8 @@ export const personalTools = [
     scope: "personalWrite",
     destructive: true,
     description:
-      "Request a local confirmation to replace the content of your own accessible recent DM. Never automate or retry.",
+      "Replace your own recent Social SDK DM only on explicit request. Review the full replacement, including any GIF link. Requires local approval and rechecks the original before editing. Never automate or retry.",
+    example: { userId: "700", messageId: "105", content: "See you on Friday!" },
     inputSchema: dmEdit,
     outputSchema: dmReceipt,
     handler: (ctx, a) => ctx.personal.change("edit", a, ctx.signal),
@@ -142,7 +158,8 @@ export const personalTools = [
     scope: "personalWrite",
     destructive: true,
     description:
-      "Request a local confirmation to delete your own accessible recent DM. Never automate or retry.",
+      "Permanently remove your own recent Social SDK DM only on explicit request. Confirm the recipient and message ID first. Requires local approval and rechecks the original before deletion. Never automate or retry.",
+    example: { userId: "700", messageId: "105" },
     inputSchema: dmDelete,
     outputSchema: dmReceipt,
     handler: (ctx, a) => ctx.personal.change("delete", a, ctx.signal),

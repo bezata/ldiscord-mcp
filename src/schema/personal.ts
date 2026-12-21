@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { range } from "./messages.ts";
-import { count, id } from "./primitives.ts";
+import { activityLimit, count, id, messageCursor, messageQuery } from "./primitives.ts";
 
 export const personalStatus = z.object({
   mode: z.literal("personal"),
@@ -17,7 +17,12 @@ export const personalStatus = z.object({
 });
 export const conversations = z.strictObject({
   ...range,
-  offset: z.int().min(0).max(100000).default(0),
+  offset: z
+    .int()
+    .min(0)
+    .max(100000)
+    .default(0)
+    .describe("Conversations to skip. Use nextOffset from the previous page."),
   limit: count,
 });
 export const conversationResult = z.object({
@@ -32,22 +37,27 @@ export const conversationResult = z.object({
   ),
   nextOffset: z.number().optional(),
 });
+const userId = id.describe(
+  "Decimal Social SDK contact user ID from dm_status.readable. Writes also require dm_status.writable.",
+);
 export const dmHistory = z.strictObject({
-  userId: id,
+  userId,
   ...range,
-  afterId: id.optional(),
-  before: id.optional(),
+  ...messageCursor,
   limit: count,
-  query: z.string().trim().min(1).max(512).optional(),
+  query: messageQuery,
 });
 export const dmActivity = z.strictObject({
   ...range,
   peers: z
-    .array(z.strictObject({ userId: id, afterId: id.optional(), before: id.optional() }))
+    .array(z.strictObject({ userId, ...messageCursor }))
     .min(1)
     .max(8)
-    .optional(),
-  limit: z.int().min(1).max(20).default(10),
+    .optional()
+    .describe(
+      "Distinct readable SDK contacts with optional cursors. Omit only if at most eight are configured.",
+    ),
+  limit: activityLimit,
 });
 export const dmPage = z.object({
   userId: id,
@@ -71,14 +81,27 @@ export const dmActivityResult = z.object({
   conversations: z.array(dmPage),
   unavailable: z.array(id),
 });
+const messageId = id.describe(
+  "Decimal ID of your own accessible message in this DM from the last 72 hours.",
+);
 const draft = {
-  userId: id,
-  content: z.string().max(2000).optional(),
-  gifUrl: z.string().max(2000).optional(),
+  userId,
+  content: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe(
+      "Exact text without Discord mentions. Provide text or gifUrl. The combined draft must fit 2,000 characters.",
+    ),
+  gifUrl: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe("HTTPS GIF URL from gifs_search, appended on a new line when text is present."),
 };
 export const dmDraft = z.strictObject(draft);
-export const dmEdit = z.strictObject({ ...draft, messageId: id });
-export const dmDelete = z.strictObject({ userId: id, messageId: id });
+export const dmEdit = z.strictObject({ ...draft, messageId });
+export const dmDelete = z.strictObject({ userId, messageId });
 export const dmDraftResult = z.object({ userId: id, content: z.string(), writable: z.boolean() });
 export const dmReceipt = z.object({
   userId: id,
