@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (2026-12-21)
+
+- Inspect the unconfigured stdio server in a non-root container. Offline smoke checks isolate saved profiles and exercise both protocol generations.
+- See examples, parameter descriptions and accurate session and message change hints in the generated [tool reference](docs/tools.md). Unconfigured SDK calls point desktop users to setup.
+- Refresh the [idle measurements](docs/PERFORMANCE.md#local-results), installation options and troubleshooting. Existing desktop permissions, automatic DM discovery, verified selection and individual write approvals stay in place.
+- Require release scanning before npm staging and GitHub publication. Review [release verification](docs/RELEASING.md) before publishing.
+
 ## 0.2.0 (2026-12-21)
 
 - Route alerts for one to eight verified channels or DMs by exact name or ID. The receiver sees your chosen alias without the message body, author or raw Discord IDs.

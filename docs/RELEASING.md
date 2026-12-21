@@ -23,17 +23,21 @@ Review the [test coverage](TESTING.md) and the packed files. Verify the license 
 
 For a desktop extension on the current host, run `bun run bundle:mcpb` with `zip` and `unzip` installed. Match the bundle to the host OS and architecture. Verify each target on that platform before announcing support.
 
-## First release
+## Verification before publication
 
-The [trusted publisher command](https://docs.npmjs.com/cli/v11/commands/npm-trust/) requires an existing npm package. For a new package, a maintainer with two-factor authentication can stage the reviewed archive locally. **First staging publicly registers a placeholder at version `0.0.0-stage`.** Obtain approval for that public action first. The contents of the staged version remain pending until approval. See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+Keep `VT_API_KEY` in GitHub Actions secrets. Use the [official account page](https://www.virustotal.com/gui/my-apikey) and check the [license and quota](https://docs.virustotal.com/reference/public-vs-premium-api) for the intended use. Only public release files may be submitted. The scanner sends requests at least 16 seconds apart and backs off on rate limits. If other projects share the quota, run their scans separately.
 
-Confirm the account with `npm whoami --registry=https://registry.npmjs.org/`. Check the package name on npm again immediately before staging. If another publisher controls it, stop. Use the exact file reviewed above.
+Run [Release](https://github.com/bezata/ldiscord-mcp/actions/workflows/release.yml) on the reviewed `main` commit with the stable package version, without a leading `v`.
 
-```sh
-npm stage publish "$file" --ignore-scripts --access public --registry=https://registry.npmjs.org/
-```
+| Selection | Result |
+| --- | --- |
+| Neither option | CI, isolated Docker discovery, clean installs, staging dry run, and offline comparisons. Nothing submitted to VirusTotal or npm for publication. |
+| `scan_only` | Verify the same files, then scan and retain `verified-release-<attempt>` for seven days. |
+| `stage_npm` alone | Scan and verify the files before requesting the protected npm deployment. |
 
-Follow the review process below before approving. No access token belongs in this repository or a GitHub Actions secret for this workflow.
+The scanner requires one npm archive and the macOS arm64 and Linux x64 MCPB files from this run. It checks the file lists and compares the CLI, HTTP and stdio entry points across all three archives. It submits those three entry points and the three archives individually. The bundled native modules stay inside the desktop packages.
+
+Each report must be complete, have engine results, match the local SHA-256 and contain zero malicious and suspicious verdicts. An absent key, missing file, incomplete scan or detection stops staging. Investigate the report and rebuild after resolving any problem. Never upload a local profile, credentials, identifiers, chat history or a user database. Never substitute a rebuild for a verified archive.
 
 ## Configure trusted publishing for later releases
 
@@ -46,13 +50,15 @@ npm trust github ldiscord-mcp --repo bezata/ldiscord-mcp --file release.yml --en
 npm trust list ldiscord-mcp
 ```
 
-## Run a release from GitHub Actions
+## Stage the verified candidate
 
-Open **Actions → Release → Run workflow** on `main` at the reviewed commit. Enter a stable version such as `0.2.0` without a leading `v`. Leave **stage_npm** off for a rehearsal. Pushes, tags and pull requests cannot trigger this workflow.
+The staging job verifies the exact artifact and digest and uses a short-lived OIDC credential. It has no checkout or build step. Review the release summary and environment request before approving. If using local staging with maintainer authentication, download the successful scan-only run’s `verified-release-<attempt>` artifact, enter that directory and check all six individual reports in `virustotal.json` first.
 
-- The workflow runs the [CI matrix](https://github.com/bezata/ldiscord-mcp/blob/main/.github/workflows/ci.yml) and builds one desktop bundle per runner. A separate Linux job verifies the archive, rehearses npm staging and records the source commit and SHA-256. Artifacts expire after seven days.
-- For an approved npm submission, dispatch [Release](https://github.com/bezata/ldiscord-mcp/actions/workflows/release.yml) with **stage_npm** enabled. Review that run's artifacts and digest before approving the environment. The staging job checks the uploaded bytes against the digest and requests a short-lived OIDC credential. It has no checkout or build step.
-- The workflow ends at staging. The maintainer approves the package in npm separately. Review the candidate from the exact run being staged since dispatching again creates a new build.
+```sh
+shasum -a 256 -c SHA256SUMS
+npm whoami --registry=https://registry.npmjs.org/
+npm stage publish "./ldiscord-mcp-$VERSION.tgz" --ignore-scripts --access public --registry=https://registry.npmjs.org/
+```
 
 ## Review and approve
 
@@ -67,4 +73,8 @@ shasum -a 256 "ldiscord-mcp-$VERSION-$STAGE_ID.tgz"
 
 Verify the package name, stable version, `latest` tag, source commit and digest. Reject any mismatch with `npm stage reject "$STAGE_ID"`. Approval with `npm stage approve "$STAGE_ID"` makes the version public and requires two-factor authentication. Recheck the published metadata with `npm view "ldiscord-mcp@$VERSION" version dist.integrity repository.url`.
 
-Create the GitHub release at the verified commit, tag it `v$VERSION` and attach the reviewed bundles and checksums. Once the npm package, GitHub release and CI are public, run `bun run badges:live` and review the README diff. npm publication does not register this server in any MCP directory.
+## Publish the verified files
+
+Run [Publish reviewed GitHub release](https://github.com/bezata/ldiscord-mcp/actions/workflows/github-release.yml) on the same `main` commit with the original Release run ID. It compares the public npm tarball byte for byte, verifies all three asset checksums, and creates the version tag and release with individual report links, checksums and a Shields endpoint file. Existing tags stop publication. Download the published files again and verify `SHA256SUMS`.
+
+Run **MCP Registry** on `main` with the same version. It verifies the release and package identity before publishing via GitHub OIDC and reading back the public record. Sync the existing Glama listing and review the Docker build and discovery results. Show a directory or scan badge only once the public destination works.

@@ -44,10 +44,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run smoke
+      - name: Verify the offline discovery image
+        if: runner.os == 'Linux'
+        run: |
+          docker build -t ldiscord-check .
+          node scripts/smoke.ts --image ldiscord-check
       - name: Check generated tool documentation
         run: |
           bun run inventory
-          git diff --exit-code -- docs
+          git diff --exit-code -- docs README.md
           test -z "$(git ls-files --others --exclude-standard -- docs)"
       - name: Check a clean npm install
         run: bun run verify:package

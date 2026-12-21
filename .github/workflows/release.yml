@@ -7,6 +7,10 @@ on:
         description: Stable version in package.json, without a leading v
         type: string
         required: true
+      scan_only:
+        description: Submit the release files to VirusTotal and retain the verified candidate without staging
+        type: boolean
+        default: false
       stage_npm:
         description: Stage on npm for separate maintainer approval after checking distribution rights
         type: boolean
@@ -79,10 +83,59 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  scan:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*-${{ github.run_attempt }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: candidate
+      - name: Verify the tested archive
+        env:
+          SHA256: ${{ needs.candidate.outputs.sha256 }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          printf '%s  candidate/ldiscord-mcp-%s.tgz\n' "$SHA256" "$VERSION" | sha256sum -c -
+      - name: Check entry points and archive contents offline
+        if: '!inputs.stage_npm && !inputs.scan_only'
+        run: node scripts/scan-release.mjs --check
+      - name: Scan the exact release files and require completed verdicts
+        if: inputs.stage_npm || inputs.scan_only
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: node scripts/scan-release.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.stage_npm || inputs.scan_only
+        id: upload
+        with:
+          name: verified-release-${{ github.run_attempt }}
+          path: candidate/*
+          if-no-files-found: error
+          retention-days: 7
+
   stage:
     name: Stage for npm maintainer review
-    needs: candidate
-    if: inputs.stage_npm && github.ref == 'refs/heads/main' && github.repository == 'bezata/ldiscord-mcp'
+    needs: [candidate, scan]
+    if: inputs.stage_npm && !inputs.scan_only && github.ref == 'refs/heads/main' && github.repository == 'bezata/ldiscord-mcp'
     environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -97,7 +150,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          artifact-ids: ${{ needs.scan.outputs.artifact_id }}
           merge-multiple: true
           digest-mismatch: error
           path: candidate
@@ -110,4 +163,6 @@ jobs:
           [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
           file="./candidate/ldiscord-mcp-$VERSION.tgz"
           printf '%s  %s\n' "$SHA256" "$file" | sha256sum --check -
+          (cd candidate && sha256sum -c SHA256SUMS)
+          jq -e --arg sha "$SHA256" '(.reports | length == 6) and any(.reports[]; .sha256 == $sha) and all(.reports[]; .malicious == 0 and .suspicious == 0 and .engines > 0)' candidate/virustotal.json
           npm stage publish "$file" --ignore-scripts --access public --registry=https://registry.npmjs.org/

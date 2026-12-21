@@ -6,7 +6,7 @@ For a single desktop client, `ldiscord-mcp setup` is enough when Discord grants 
 
 ## Command reference
 
-Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. You can substitute `npx -y ldiscord-mcp@0.2.0` without a global install.
+Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. You can substitute `npx -y ldiscord-mcp@latest` without a global install.
 
 | Command | Effect |
 | --- | --- |
@@ -119,7 +119,7 @@ See [Social SDK setup](personal-dms.md) before allowing SDK access. Use comma-se
 
 ## Manual client registration
 
-Skip these settings if the wizard added the server. When run through the npm cache, setup registers the pinned command `npx -y ldiscord-mcp@0.2.0 stdio` so a cache cleanup won't leave a stale path. For a source checkout, replace the sample path with the absolute path to the compiled entry point. A GUI client may need the absolute Node executable path as well. Use option `4` in the wizard to print the launch settings.
+Skip these settings if the wizard added the server. When run through the npm cache, setup registers the pinned command `npx -y ldiscord-mcp@<installed-version> stdio` so a cache cleanup won't leave a stale path. For a source checkout, replace the sample path with the absolute path to the compiled entry point. A GUI client may need the absolute Node executable path as well. Use option `4` in the wizard to print the launch settings.
 
 ### Codex
 

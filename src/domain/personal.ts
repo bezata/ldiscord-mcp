@@ -104,6 +104,10 @@ export class PersonalInbox {
   }
 
   async connect(signal: AbortSignal) {
+    if (!this.settings.appId || !this.settings.ownerId)
+      throw new ToolError(
+        "Social SDK is not configured. For desktop chats, run ldiscord-mcp setup and use channels_list. Social SDK users need DISCORD_SOCIAL_APP_ID and DISCORD_SOCIAL_OWNER_ID before dm-login.",
+      );
     return (await this.get(signal)).owner();
   }
   async linkedHistory(target: Extract<ChannelTarget, { source: "linked" }>, signal: AbortSignal) {

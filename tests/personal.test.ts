@@ -51,12 +51,13 @@ for (const legacy of [false, true])
     );
     assert.deepEqual(
       JSON.parse(await readFile("docs/tool-inventory.json", "utf8")),
-      toolRegistry.map(({ name, title, description, scope, annotations }) => ({
+      toolRegistry.map(({ name, title, description, scope, annotations, example }) => ({
         name,
         title,
         description,
         scope,
         annotations,
+        example,
       })),
     );
     for (const item of tools) {
@@ -89,7 +90,8 @@ for (const legacy of [false, true])
     assert.match(JSON.stringify(second), /attachment/);
     const all = JSON.stringify(await call("dm_history", peer));
     assert.match(all, /yesterday/);
-    assert.doesNotMatch(all, /hidden|fixture|999|lobby|groupDm/);
+    // Match the fixture ID as a string, never the milliseconds of a real timestamp.
+    assert.doesNotMatch(all, /hidden|fixture|"999"|lobby|groupDm/);
     const activity = await call("dm_activity");
     assert.deepEqual(activity.unavailable, ["701"]);
     assert.doesNotMatch(JSON.stringify(activity), /yesterday|mine|hidden|confidential/);

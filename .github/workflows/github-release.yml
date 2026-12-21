@@ -1,0 +1,60 @@
+name: Publish reviewed GitHub release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Release workflow run containing verified-release
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ldiscord-mcp-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'bezata/ldiscord-mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Require an approved public npm version identical to this scanned build
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
+          jq -e --arg commit "$GITHUB_SHA" '
+            .path == ".github/workflows/release.yml" and .head_branch == "main" and
+            .head_sha == $commit and .event == "workflow_dispatch" and .conclusion == "success"
+          ' <<< "$run"
+          attempt="$(jq -er .run_attempt <<< "$run")"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "verified-release-$attempt" -D verified
+          cd verified
+          version="$(jq -er .version virustotal.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          prefix="ldiscord-mcp-$version"
+          archive="$prefix.tgz"
+          files=("$archive" "$prefix-darwin-arm64.mcpb" "$prefix-linux-x64.mcpb")
+          sha256sum -c SHA256SUMS
+          jq -e '(.reports | length == 6) and all(.reports[];
+            .malicious == 0 and .suspicious == 0 and .engines > 0 and
+            (.sha256 | test("^[a-f0-9]{64}$")))' virustotal.json
+          for file in "${files[@]}"; do
+            sha="$(jq -er --arg file "$file" '.reports[] | select(.file == $file) | .sha256' virustotal.json)"
+            printf '%s  %s\n' "$sha" "$file" | sha256sum -c -
+          done
+          curl -fsS "https://registry.npmjs.org/ldiscord-mcp/-/$archive" -o ../public.tgz
+          cmp "$archive" ../public.tgz
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" |
+            jq -e --arg tag "refs/tags/v$version" 'all(.[]; .ref != $tag)'
+          gh release create "v$version" "${files[@]}" SHA256SUMS virustotal.json virustotal-badge.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --notes-file virustotal.md
