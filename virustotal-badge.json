@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "label": "VirusTotal",
+  "message": "0 detections · 6/6 · v0.2.1",
+  "color": "0c795f",
+  "namedLogo": "virustotal",
+  "cacheSeconds": 300
+}
