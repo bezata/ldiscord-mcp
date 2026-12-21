@@ -3,7 +3,7 @@
   "name": "io.github.bezata/ldiscord-mcp",
   "title": "ldiscord-mcp",
   "description": "Search selected Discord channels and one-to-one DMs, review live alerts and draft replies.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "url": "https://github.com/bezata/ldiscord-mcp",
     "source": "github"
@@ -14,7 +14,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org/",
       "identifier": "ldiscord-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [

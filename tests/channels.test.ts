@@ -1400,3 +1400,75 @@ test("startup fails closed when a stored alert grant is missing or the subscript
   assert(!denied.calls.includes("GET_CHANNEL"));
   assert(!denied.calls.includes("AUTHORIZE"));
 });
+
+for (const mode of ["claude-channel", "gemini-stream"]) {
+  test(`push ${mode} emits only safe metadata after a verified channel event`, {
+    timeout: 10000,
+  }, async (t) => {
+    const r = await wizard(t);
+    assert.equal(r.status, 0, r.output);
+    const dir = r.childEnv.XDG_RUNTIME_DIR;
+    const proc = spawn(
+      process.execPath,
+      [
+        "--import",
+        "./tests/fixtures/discord.ts",
+        "--import",
+        "./tests/fixtures/social.ts",
+        "dist/cli.js",
+        mode,
+      ],
+      {
+        env: {
+          HOME: dir,
+          XDG_RUNTIME_DIR: dir,
+          XDG_CONFIG_HOME: dir,
+          DISCORD_RPC_APP_ID: "500",
+          TEST_SCENARIO: "ok",
+          TEST_LOG: join(dir, "operations"),
+          LDISCORD_ROUTES: "team=201",
+        },
+      },
+    );
+    t.after(() => {
+      proc.kill();
+    });
+    let errors = "";
+    proc.stderr.on("data", (s) => {
+      errors += String(s);
+    });
+    const init = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "sample", version: "1" },
+      },
+    };
+    if (mode === "claude-channel") proc.stdin.write(`${JSON.stringify(init)}\n`);
+    const { createInterface } = await import("node:readline");
+    let received = 0;
+    for await (const line of createInterface({ input: proc.stdout })) {
+      const msg = JSON.parse(line);
+      if (mode === "claude-channel" && msg.id === 1) {
+        assert.deepEqual(msg.result.capabilities.experimental, { "claude/channel": {} });
+        assert(!msg.result.capabilities.tools);
+        proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+        continue;
+      }
+      assert.doesNotMatch(line, /hidden|fixture|\b700\b|\b201\b|https:/);
+      if (mode === "claude-channel") {
+        assert.equal(msg.method, "notifications/claude/channel");
+        assert.equal(msg.params.content, "New Discord message in team.");
+        assert.equal(msg.params.meta.conversation, "team");
+      } else {
+        assert.equal(msg.event, "user");
+        assert.match(msg.message.content, /New Discord message in team/);
+      }
+      if (++received === 2) break;
+    }
+    assert.equal(received, 2, errors);
+  });
+}

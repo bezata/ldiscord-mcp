@@ -59,6 +59,16 @@ The alert reader is independent of discovery. A watch must request notifications
 
 `notifications_read` projects at most 100 retained alerts by receipt time. The activity resource contains counts and IDs. Stopping the watch, disconnecting, reaching grant expiry or exiting clears the buffer. Both local transports use the same watch implementation. Authenticated clients of a single HTTP process share its state.
 
+## Push delivery
+
+`src/domain/push.ts` resolves operator aliases against the verified profile. Each active push process uses a Discord RPC connection. It checks the channel, guild, sender and block status, suppresses duplicate event IDs and drops free-form fields before handing off an alert.
+
+- `src/server/push.ts` sends Claude Code channel notifications after initialization or writes Antigravity input lines to stdout.
+- `src/server/events.ts` runs a separate loopback service for Dot. It advertises only MCP Events. The first subscription starts the listener and losing the last subscription stops it.
+- `src/domain/event-subscriptions.ts` manages renewal, expiry and bounded delivery. `src/lib/event-webhook.ts` verifies the configured HTTPS destination and signs callbacks. The credential store retains subscription state for restart.
+
+These processes are separate from the ordinary MCP resource watch. See [setup and delivery limits](push.md).
+
 ## Optional integrations
 
 The Social SDK runs in a separate, lazily initialized session. Its contact allowlists use Discord user IDs. Linked channel reads verify the channel and lobby relationship and the owner's membership before and after each read. Eligible DM changes require local confirmation on macOS. Desktop channel tools expose no write path.

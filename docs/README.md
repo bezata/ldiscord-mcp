@@ -11,6 +11,7 @@
 | Find someone's DM by name | [Use the local index](examples.md#look-up-conversations-and-people) | Previously selected conversations, with ambiguous matches shown separately |
 | Find a DM I've never selected | [Discover conversations](../README.md#finding-conversations-without-links) | New channel events, eligible notifications or a one-time link |
 | Find who posted recently | [Check participants](examples.md#look-up-conversations-and-people) | Human authors visible in the snapshot, including your own account if active |
+| Send selected alerts to an AI client | [Push alerts](push.md) | Claude Code Channels, Gemini through Antigravity CLI, or Dot via MCP Events |
 | Follow new messages | [Start a watch](examples.md#listen-for-desktop-activity) | Incoming message IDs while the MCP stays connected |
 | Read Discord alerts | [Enable alerts](../README.md#read-new-discord-notifications) and [filter by time](examples.md#read-discord-notifications) | Up to 100 alerts received in the current watch |
 | Send a one-to-one DM | [Check Social SDK eligibility](personal-dms.md#check-eligibility-first) | A separate application, permissions and a local macOS confirmation |

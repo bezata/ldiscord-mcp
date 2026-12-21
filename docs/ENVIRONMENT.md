@@ -6,7 +6,7 @@ For a single desktop client, `ldiscord-mcp setup` is enough when Discord grants 
 
 ## Command reference
 
-Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. You can substitute `npx -y ldiscord-mcp@0.1.0` without a global install.
+Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. You can substitute `npx -y ldiscord-mcp@0.2.0` without a global install.
 
 | Command | Effect |
 | --- | --- |
@@ -22,6 +22,9 @@ Run account commands from a terminal as the same OS user who runs the MCP client
 | `ldiscord-mcp logout` | Remove both local desktop grants. The index remains. |
 | `ldiscord-mcp dm-login` or `ldiscord-mcp dm-logout` | Connect or forget the optional Social SDK account. |
 | `ldiscord-mcp channels-linked` | Inspect existing channel links in the authorized application's current lobbies. |
+| `ldiscord-mcp claude-channel` | Start the dedicated [Claude Code channel](push.md#claude-code) using stdio. |
+| `ldiscord-mcp gemini-stream` | Write one JSON input per notice for [Antigravity CLI](push.md#gemini-through-antigravity-cli). |
+| `ldiscord-mcp events` | Start the [Dot subscription endpoint](push.md#chatgpt-dot). This endpoint exposes no personal tools. |
 | `ldiscord-mcp-http` | Start the optional [local HTTP server](#local-streamable-http) with Bun and manual settings. |
 
 The older `dc-mcp` executable is a compatibility alias. Keep only one server entry per client. The profile folder and `discord-mcp://` resource URIs retain their original names.
@@ -116,7 +119,7 @@ See [Social SDK setup](personal-dms.md) before allowing SDK access. Use comma-se
 
 ## Manual client registration
 
-Skip these settings if the wizard added the server. When run through the npm cache, setup registers the pinned command `npx -y ldiscord-mcp@0.1.0 stdio` so a cache cleanup won't leave a stale path. For a source checkout, replace the sample path with the absolute path to the compiled entry point. A GUI client may need the absolute Node executable path as well. Use option `4` in the wizard to print the launch settings.
+Skip these settings if the wizard added the server. When run through the npm cache, setup registers the pinned command `npx -y ldiscord-mcp@0.2.0 stdio` so a cache cleanup won't leave a stale path. For a source checkout, replace the sample path with the absolute path to the compiled entry point. A GUI client may need the absolute Node executable path as well. Use option `4` in the wizard to print the launch settings.
 
 ### Codex
 
@@ -139,6 +142,19 @@ args = ["/absolute/path/to/ldiscord-mcp/dist/server/stdio.js"]
   }
 }
 ```
+
+## Push settings
+
+[Push alerts](push.md) use a saved, verified profile. Supply these settings through the environment of the push process. Restart it after changing the selection. Keep callback and bearer credentials out of MCP client configuration, shell history and version control.
+
+| Variable | Applies to | Value |
+| --- | --- | --- |
+| `LDISCORD_ROUTES` | All push modes | One to eight unique aliases mapped to approved chats, e.g. `team=#general,friend=@alex`. Use an exact name or numeric channel ID. |
+| `LDISCORD_EVENTS_TOKEN` | Dot | A unique random bearer value of 32–256 letters, digits, hyphens or underscores. Use a secret manager. |
+| `LDISCORD_CALLBACK_ORIGIN` | Dot | Exact trusted HTTPS origin, default port, no path or trailing slash. |
+| `LDISCORD_EVENTS_PORT` | Dot | Loopback port from 1024 to 65535. Defaults to `8789`. |
+
+The event endpoint accepts authenticated POST requests at `/mcp`. The gateway must forward the loopback Host and omit the browser Origin header. The separate personal HTTP service below has its own token and uses manual settings.
 
 ## Local Streamable HTTP
 

@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { z } from "zod";
+import { version } from "../src/config/identity.ts";
 import { discoveryFixture } from "./benchmark-discovery.ts";
 
 const discovery = process.argv.includes("--discovery");
@@ -37,7 +38,7 @@ const probe = `
 
 async function measure(cwd: string) {
   const client = new Client(
-    { name: "ldiscord-benchmark", version: "0.1.0" },
+    { name: "ldiscord-benchmark", version },
     { versionNegotiation: { mode: { pin: "2026-07-28" } } },
   );
   const transport = new StdioClientTransport({

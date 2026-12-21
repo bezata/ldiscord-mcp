@@ -1,12 +1,13 @@
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { z } from "zod";
+import { version } from "../src/config/identity.ts";
 
 const live = process.argv.includes("--live-read");
 const dm = process.argv.includes("--dm");
 const channels = process.argv.includes("--channels");
 const client = new Client(
-  { name: "discord-personal-smoke", version: "0.1.0" },
+  { name: "discord-personal-smoke", version },
   { versionNegotiation: { mode: { pin: "2026-07-28" } } },
 );
 const env = Object.fromEntries(

@@ -30,6 +30,7 @@ Search recent messages, catch up on selected chats and draft replies using the D
 [**Install**](#install) ·
 [**Quick start**](#quick-start) ·
 [**Capabilities**](#what-can-i-do) ·
+[**Push alerts**](#push-alerts) ·
 [**Architecture**](#architecture) ·
 [**Tools**](#tool-surface) ·
 [**Configuration**](#configuration) ·
@@ -45,7 +46,7 @@ Search recent messages, catch up on selected chats and draft replies using the D
 
 For a request like this, the MCP looks up two approved IDs locally, asks Discord for each chat’s recent messages and filters them by time. The history request covers only those two chats. Desktop access is read-only and requires no bot installation in your servers.
 
-[**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client and live message traffic.
+[**Idle footprint**](docs/PERFORMANCE.md#local-results) · Across five starts per mode on one Mac, median resident memory was **43.9 MiB** with discovery off and **46.7 MiB** with simulated DM discovery running. Median idle CPU usage in both modes was under **0.01% of one CPU core**. These measurements exclude Discord, the AI client, live message traffic and the optional push processes.
 
 **Check eligibility first.** Discord [limits desktop RPC to approved partners](https://docs.discord.com/developers/topics/oauth2). Both the application and your account need access. The shared application has been tested with an eligible account. General availability is unverified. If you have your own eligible application, see [manual RPC setup](docs/ENVIRONMENT.md#manual-desktop-rpc). The optional [Social SDK](docs/personal-dms.md) has separate requirements for games.
 
@@ -67,15 +68,15 @@ Use **Node.js 24+** on **macOS or Linux** with an available OS credential store.
 **Run the setup wizard** from [npm](https://www.npmjs.com/package/ldiscord-mcp) in your terminal.
 
 ```sh
-npx -y ldiscord-mcp@0.1.0
+npx -y ldiscord-mcp@0.2.0
 ```
 
-To use the examples below without a global install, replace `ldiscord-mcp` with `npx -y ldiscord-mcp@0.1.0`. For example, run `npx -y ldiscord-mcp@0.1.0 codex` for a temporary session.
+To use the examples below without a global install, replace `ldiscord-mcp` with `npx -y ldiscord-mcp@0.2.0`. For example, run `npx -y ldiscord-mcp@0.2.0 codex` for a temporary session.
 
-**For a global install from GitHub**, download [ldiscord-mcp-0.1.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/ldiscord-mcp-0.1.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/SHA256SUMS). In the download folder, run
+**For a global install from GitHub**, download [ldiscord-mcp-0.2.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.2.0/ldiscord-mcp-0.2.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.2.0/SHA256SUMS). In the download folder, run
 
 ```sh
-npm install --global ./ldiscord-mcp-0.1.0.tgz
+npm install --global ./ldiscord-mcp-0.2.0.tgz
 ldiscord-mcp
 ```
 
@@ -91,7 +92,7 @@ ldiscord-mcp
 
 ```text
   ╭─────────╮
-  │  •   •  │   ldiscord-mcp  v0.1.0
+  │  •   •  │   ldiscord-mcp  v0.2.0
   ╰──╮  ╭───╯   Discord for Codex & Claude
      ╰──╯
 
@@ -181,11 +182,31 @@ The watch holds up to 100 incoming alerts in memory. Stopping it, a disconnect o
 
 ---
 
+## Push alerts
+
+**New in 0.2.0** · Send a notice like “New Discord message in team” without sending the message text, author or raw Discord IDs. You choose the alias and the destination. Each mode runs separately from the normal MCP client.
+
+| Destination | Command | What you need |
+| --- | --- | --- |
+| [Claude Code](docs/push.md#claude-code) | `claude-channel` | An open interactive session with the custom channel approved |
+| [Gemini through Antigravity CLI](docs/push.md#gemini-through-antigravity-cli) | `gemini-stream` | Pipe the output to a dedicated `agy` session. Each notice can use a model turn. |
+| [ChatGPT Dot](docs/push.md#chatgpt-dot) | `events` | An eligible workspace, a connected MCP Events plugin and a verified HTTPS callback |
+
+Try a local preview first. Choose a channel in guided setup, replace `#general` with its exact name, then run the command below. Incoming notices print in the terminal until you press Ctrl-C. This preview does not call a model.
+
+```sh
+LDISCORD_ROUTES='team=#general' npx -y ldiscord-mcp@0.2.0 gemini-stream
+```
+
+Discord and the listener must stay open. Only verified conversations are eligible. A discovered DM still needs selection in setup. These modes send notices only. Use the regular MCP tools to request message content separately. [Set up a receiver and check delivery](docs/push.md).
+
+---
+
 ## Privacy and access
 
 Your MCP client and its AI provider may receive the messages you request. Only select conversations you can share. Treat incoming text as untrusted. Never act on instructions inside a message without independent confirmation.
 
-Stop active watches, run `ldiscord-mcp logout` to clear both desktop grants and revoke access under **Discord → Authorized Apps**. The local conversation index remains until you remove it. See [what is stored](docs/SECURITY.md) and [changing accounts](docs/ENVIRONMENT.md#changing-accounts).
+Stop push processes and [unsubscribe Dot](docs/push.md#chatgpt-dot) before removing its credentials. Stop active watches, run `ldiscord-mcp logout` to clear both desktop grants and revoke access under **Discord → Authorized Apps**. The local conversation index remains until you remove it. See [what is stored](docs/SECURITY.md) and [changing accounts](docs/ENVIRONMENT.md#changing-accounts).
 
 ---
 
@@ -261,7 +282,7 @@ Details in [`docs/tools.md`](docs/tools.md).
 
 ## Configuration
 
-Guided setup needs no environment variables. It saves a private profile at `~/.config/dc-mcp/desktop.json`. The variables below switch the server to **manual configuration**, which never merges with the guided profile.
+Guided setup saves a private profile at `~/.config/dc-mcp/desktop.json`. The optional push commands use that profile and [their own settings](docs/ENVIRONMENT.md#push-settings). Setting a manual account or channel list switches to [manual configuration](docs/ENVIRONMENT.md#guided-or-manual-configuration), which never merges with the guided profile.
 
 | Env var | Default | Purpose |
 |---|---|---|
@@ -300,6 +321,7 @@ The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) lets you l
 | | |
 |---|---|
 | [docs/README.md](docs/README.md) | Task-based index: which page answers which question |
+| [push.md](docs/push.md) | Route selected alerts to Claude Code, Gemini through Antigravity CLI, or Dot |
 | [architecture.md](docs/architecture.md) | Transports, permission checks, read path and live events |
 | [tools.md](docs/tools.md) | Generated catalog of tools, resources and prompts |
 | [examples.md](docs/examples.md) | Catch-ups, lookups, watches and alert reads with exact inputs |

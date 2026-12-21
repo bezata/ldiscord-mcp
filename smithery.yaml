@@ -7,5 +7,5 @@ startCommand:
   commandFunction: |
     () => ({
       command: 'npx',
-      args: ['-y', 'ldiscord-mcp@0.1.0', 'stdio']
+      args: ['-y', 'ldiscord-mcp@0.2.0', 'stdio']
     })

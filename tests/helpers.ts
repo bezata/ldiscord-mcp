@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { version } from "../src/config/identity.ts";
 export const env = {
   DISCORD_DM_CHANNEL_IDS: "300",
   DISCORD_RPC_CHANNELS: "",
@@ -26,7 +27,7 @@ export const env = {
 };
 export function makeClient(legacy = false) {
   return new Client(
-    { name: "discord-mcp-test", version: "0.1.0" },
+    { name: "discord-mcp-test", version },
     { versionNegotiation: { mode: legacy ? "legacy" : { pin: "2026-07-28" } } },
   );
 }

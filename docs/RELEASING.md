@@ -48,7 +48,7 @@ npm trust list ldiscord-mcp
 
 ## Run a release from GitHub Actions
 
-Open **Actions → Release → Run workflow** on `main` at the reviewed commit. Enter a stable version such as `0.1.0` without a leading `v`. Leave **stage_npm** off for a rehearsal. Pushes, tags and pull requests cannot trigger this workflow.
+Open **Actions → Release → Run workflow** on `main` at the reviewed commit. Enter a stable version such as `0.2.0` without a leading `v`. Leave **stage_npm** off for a rehearsal. Pushes, tags and pull requests cannot trigger this workflow.
 
 - The workflow runs the [CI matrix](https://github.com/bezata/ldiscord-mcp/blob/main/.github/workflows/ci.yml) and builds one desktop bundle per runner. A separate Linux job verifies the archive, rehearses npm staging and records the source commit and SHA-256. Artifacts expire after seven days.
 - For an approved npm submission, dispatch [Release](https://github.com/bezata/ldiscord-mcp/actions/workflows/release.yml) with **stage_npm** enabled. Review that run's artifacts and digest before approving the environment. The staging job checks the uploaded bytes against the digest and requests a short-lived OIDC credential. It has no checkout or build step.

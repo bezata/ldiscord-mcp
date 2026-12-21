@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-21)
+
+- Route alerts for one to eight verified channels or DMs by exact name or ID. The receiver sees your chosen alias without the message body, author or raw Discord IDs.
+- Send notices to an approved Claude Code channel or pipe JSON lines to Gemini through Google Antigravity CLI. These sessions can consume model quota.
+- Connect Dot through a separate MCP Events endpoint. It verifies callbacks, signs deliveries and stores renewable subscriptions in the OS credential store.
+- Existing profiles and ordinary MCP clients keep their previous behavior. [Choose a receiver](docs/push.md) to enable alerts. Live provider delivery remains unverified.
+
 ## 0.1.0 (2026-12-21)
 
 - Temporary Codex launcher for one previously approved desktop chat. Resolve a server channel by name or supply a conversation link without saving a profile or login.

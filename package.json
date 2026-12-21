@@ -1,7 +1,7 @@
 {
   "name": "ldiscord-mcp",
-  "version": "0.1.0",
-  "description": "Lightweight personal Discord MCP for Codex and Claude. Search selected channels and DMs, follow live alerts, and draft replies.",
+  "version": "0.2.0",
+  "description": "Lightweight personal Discord MCP for Codex and Claude. Search selected chats, draft replies and send optional alerts to Claude Code, Gemini CLI sessions via Antigravity, or Dot.",
   "type": "module",
   "mcpName": "io.github.bezata/ldiscord-mcp",
   "mcp": {
@@ -15,6 +15,9 @@
     "rpc",
     "claude",
     "codex",
+    "antigravity",
+    "gemini",
+    "mcp-events",
     "notifications",
     "stdio",
     "typescript"
@@ -54,6 +57,7 @@
     "docs/PERFORMANCE.md",
     "docs/examples.md",
     "docs/personal-dms.md",
+    "docs/push.md",
     "docs/architecture.md",
     "docs/tool-inventory.json",
     "docs/tools.md",
@@ -102,6 +106,7 @@
   "dependencies": {
     "@discordkit/native": "0.4.0",
     "@modelcontextprotocol/server": "2.6.0",
+    "@napi-rs/keyring": "1.3.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -23,6 +23,8 @@ bun run verify:package
 | `bun run benchmark` | Measures idle resource use with two synthetic conversations and discovery off. |
 | `bun run benchmark --discovery` | Verifies both subscriptions and one simulated DM match before sampling idle usage with SQLite open. See [performance](PERFORMANCE.md) for scope and limitations. |
 
+The push tests exercise Claude Code notification frames and Antigravity JSON lines with simulated Discord sockets. Dot tests cover both MCP protocol generations, signed challenge verification, filtering, renewal, expiry and unsubscribe using a simulated receiver. Run [the delivery check](push.md#verify-delivery) separately for each real provider. A successful local test does not establish plugin access or model delivery.
+
 The suite checks both DM and server channel selection, time windows, blocked messages, consent failures and listener cleanup. macOS runs the local DM approval tests. Linux skips cases that require the macOS approval path. The packaged client still needs an eligible Discord app, a signed-in desktop client and the appropriate grants for real conversations.
 
 ## Automatic DM discovery

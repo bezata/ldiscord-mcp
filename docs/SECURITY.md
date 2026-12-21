@@ -14,6 +14,8 @@
 | Desktop history and author results | Returned to the MCP client on request. The index stores no message text or participant lists. | Clear any retained results using the client's controls |
 | Ordinary desktop watch | Latest incoming message ID per watched conversation, in memory | Stop the watch, disconnect or exit |
 | Optional Discord alert watch | At most 100 alerts in memory for the active selection, including text, sender, IDs and receipt time | Stop the watch, disconnect or exit. Remove the grant separately with `ldiscord-mcp alerts-logout` |
+| Push notices | Claude Code or the selected Antigravity session receives the configured alias. Claude also receives an opaque event ID. Dot receives an alias, timestamp and opaque event ID over a signed HTTPS callback. | Stop the relevant process and use the provider’s retention controls |
+| Dot subscriptions | Callback URLs, signing secrets, filters and expiry in the OS credential store under `ldiscord-mcp.events` | Unsubscribe before changing your profile, routes, token or callback origin. Remove obsolete entries from the credential store after stopping the process |
 | Social SDK live activity | One latest incoming ID per allowed contact, in memory | Exit the MCP process |
 | GIF searches | KLIPY receives the query and uses your configured key. Emoji search uses bundled local data. | Leave `DISCORD_DM_KLIPY_API_KEY` unset to disable GIF search |
 
@@ -30,6 +32,12 @@ Discord's [OAuth scopes](https://docs.discord.com/developers/topics/oauth2) appl
 The local picker displays candidate names. An exact DM query through `channels_list` can reveal the number of unapproved matches. The client receives neither those names nor their IDs. Approving a conversation requires local selection, desktop verification and a client restart.
 
 Choose option 3 for one-time notification discovery or option 4 to browse without alerts. Automatic discovery and `alerts-login` require a confirmed subscription before saving the notification grant. Discord may remember consent. To collect alert text, explicitly enable `notifications` when starting `channels_watch`. The watch checks the verified selection, channel identity, sender and available guild IDs before retaining text in memory. No alert text appears in the activity resource.
+
+## Push permissions
+
+[Push modes](push.md) verify the selected conversations through Discord. Verification can retrieve recent message bodies locally. The outgoing notice excludes message content, author names and raw Discord IDs. An alias can still reveal sensitive information. Prefer a neutral name like `team`. A notice can start a model turn and incur usage.
+
+The Dot endpoint accepts a single operator’s bearer credential. A gateway must authenticate the intended owner before forwarding requests. Give it access only to the separate events endpoint. Subscriptions expire within 24 hours unless renewed. The service checks the saved selection and stops delivery when it no longer matches. Stop all push processes before logout, then revoke unused Discord access.
 
 ## Protect the account
 

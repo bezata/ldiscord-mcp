@@ -22,6 +22,9 @@ ${ui.banner}
 
   Advanced
     stdio                       Run the MCP server
+    claude-channel              Send selected alerts into Claude Code
+    gemini-stream               Print Antigravity CLI input as JSON lines
+    events                      Start the separate Dot event endpoint
     channels-login              Use manual channel settings
     channels-linked             List linked game channels
     dm-login / dm-logout        Manage the optional Social SDK login
@@ -36,6 +39,20 @@ ${ui.banner}
   console.log(version);
 } else if (cmd === "stdio") {
   await import("./server/stdio.ts");
+} else if (["events", "claude-channel", "gemini-stream"].includes(cmd)) {
+  try {
+    if (cmd === "events") (await import("./server/events.ts")).runEvents();
+    else {
+      const push = await import("./server/push.ts");
+      if (cmd === "claude-channel") await push.runClaude();
+      else push.runGemini();
+    }
+  } catch {
+    console.error(
+      "Cannot start alerts. Check the saved desktop profile, LDISCORD_ROUTES and event settings.",
+    );
+    process.exitCode = 1;
+  }
 } else if (cmd === "codex") {
   await import("./server/codex.ts");
 } else if (cmd === "setup" || cmd === "doctor") {

@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "ldiscord-mcp",
   "display_name": "ldiscord-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Read selected Discord channels and DMs. Run ldiscord-mcp setup in a terminal before opening your client.",
   "author": { "name": "Behzat Can Acele" },
   "license": "Apache-2.0",
