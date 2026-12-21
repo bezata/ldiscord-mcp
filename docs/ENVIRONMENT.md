@@ -6,7 +6,7 @@ For a single desktop client, `ldiscord-mcp setup` is enough when Discord grants 
 
 ## Command reference
 
-Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. After an npm release, you can substitute `npx -y ldiscord-mcp@0.1.0` without a global install.
+Run account commands from a terminal as the same OS user who runs the MCP client. From a source checkout, compile with `bun run build` and substitute `node dist/cli.js` for `ldiscord-mcp`. You can substitute `npx -y ldiscord-mcp@0.1.0` without a global install.
 
 | Command | Effect |
 | --- | --- |

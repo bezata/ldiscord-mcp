@@ -10,17 +10,10 @@ Search recent messages, catch up on selected chats and draft replies using the D
 
 <br />
 
-<!-- public-badges:start -->
-[![GitHub release](https://img.shields.io/github/v/release/bezata/ldiscord-mcp?color=1e88e5&label=release&logo=github&sort=semver)](https://github.com/bezata/ldiscord-mcp/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/bezata/ldiscord-mcp/ci.yml?branch=main&label=CI&logo=github)](https://github.com/bezata/ldiscord-mcp/actions/workflows/ci.yml)
-[![Release guide](https://img.shields.io/badge/release-guide-374151?logo=github)](docs/RELEASING.md)
-<!-- public-badges:end -->
-<!-- public-badges:live
 [![npm version](https://img.shields.io/npm/v/ldiscord-mcp?color=cb3837&label=npm&logo=npm)](https://www.npmjs.com/package/ldiscord-mcp)
 [![npm downloads](https://img.shields.io/npm/dt/ldiscord-mcp?color=cb3837&label=downloads&logo=npm)](https://www.npmjs.com/package/ldiscord-mcp)
 [![GitHub release](https://img.shields.io/github/v/release/bezata/ldiscord-mcp?color=1e88e5&label=release&logo=github&sort=semver)](https://github.com/bezata/ldiscord-mcp/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/bezata/ldiscord-mcp/ci.yml?branch=main&label=CI&logo=github)](https://github.com/bezata/ldiscord-mcp/actions/workflows/ci.yml)
--->
 [![License](https://img.shields.io/badge/license-Apache_2.0-1e88e5)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-357a38?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](docs/architecture.md)
@@ -58,17 +51,19 @@ For a request like this, the MCP looks up two approved IDs locally, asks Discord
 
 Use **Node.js 24+** on **macOS or Linux** with an available OS credential store. Open Discord desktop and sign in. The command starts with a lowercase **l**.
 
-**From GitHub**, download [ldiscord-mcp-0.1.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/ldiscord-mcp-0.1.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/SHA256SUMS). In the download folder, run
+**Run the setup wizard** from [npm](https://www.npmjs.com/package/ldiscord-mcp) in your terminal.
+
+```sh
+npx -y ldiscord-mcp@0.1.0
+```
+
+To use the examples below without a global install, replace `ldiscord-mcp` with `npx -y ldiscord-mcp@0.1.0`. For example, run `npx -y ldiscord-mcp@0.1.0 codex` for a temporary session.
+
+**For a global install from GitHub**, download [ldiscord-mcp-0.1.0.tgz](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/ldiscord-mcp-0.1.0.tgz) and check its SHA-256 against [SHA256SUMS](https://github.com/bezata/ldiscord-mcp/releases/download/v0.1.0/SHA256SUMS). In the download folder, run
 
 ```sh
 npm install --global ./ldiscord-mcp-0.1.0.tgz
 ldiscord-mcp
-```
-
-**From npm**, once version 0.1.0 is available on the registry, start guided setup with [npx](https://docs.npmjs.com/cli/v11/commands/npm-exec/).
-
-```sh
-npx -y ldiscord-mcp@0.1.0
 ```
 
 **From source**, run `bun run setup` with Bun 1.4.5. This installs locked dependencies, compiles the server and launches the same wizard.
