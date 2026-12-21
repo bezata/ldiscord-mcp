@@ -35,6 +35,8 @@ Search recent messages, catch up on selected chats and draft replies using the D
 [**Configuration**](#configuration) ·
 [**Docs**](#docs)
 
+[![ldiscord-mcp MCP server](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/card.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
+
 </div>
 
 ---
@@ -279,6 +281,17 @@ Guided setup needs no environment variables. It saves a private profile at `~/.c
 | `MCP_DM_HTTP_PORT` | `8788` | Port for loopback HTTP. |
 
 Every command and setting is explained in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
+
+---
+
+## Try it on Glama
+
+[![ldiscord-mcp MCP server](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
+
+The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) lets you look before you install.
+
+- Browse the server's tools and check its quality score.
+- Test the tool list online with [MCP Inspector](https://glama.ai/mcp/inspector). Reading messages still needs Discord desktop on your own computer.
 
 ---
 
