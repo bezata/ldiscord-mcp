@@ -45,9 +45,17 @@ jobs:
           archive="$prefix.tgz"
           files=("$archive" "$prefix-darwin-arm64.mcpb" "$prefix-linux-x64.mcpb")
           sha256sum -c SHA256SUMS
-          jq -e '(.reports | length == 6) and all(.reports[];
-            .malicious == 0 and .suspicious == 0 and .engines > 0 and
-            (.sha256 | test("^[a-f0-9]{64}$")))' virustotal.json
+          jq -e --arg prefix "$prefix" '
+            ([.reports[].file] | sort) == (["cli.js", "http.js", "stdio.js",
+              ($prefix + ".tgz"), ($prefix + "-darwin-arm64.mcpb"), ($prefix + "-linux-x64.mcpb")] | sort)
+            and all(.reports[];
+              .malicious == 0 and .suspicious == 0 and
+              (.engines | type == "number" and . > 0 and floor == .) and
+              (.sha256 | test("^[a-f0-9]{64}$")) and
+              .url == ("https://www.virustotal.com/gui/file/" + .sha256 + "/detection"))' virustotal.json
+          jq -e --arg version "$version" '
+            .schemaVersion == 1 and .label == "VirusTotal" and
+            .message == ("0 detections · 6/6 · v" + $version)' virustotal-badge.json
           for file in "${files[@]}"; do
             sha="$(jq -er --arg file "$file" '.reports[] | select(.file == $file) | .sha256' virustotal.json)"
             printf '%s  %s\n' "$sha" "$file" | sha256sum -c -
@@ -58,3 +66,17 @@ jobs:
             jq -e --arg tag "refs/tags/v$version" 'all(.[]; .ref != $tag)'
           gh release create "v$version" "${files[@]}" SHA256SUMS virustotal.json virustotal-badge.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --notes-file virustotal.md
+
+      - name: Mirror the latest published scan badge for Shields
+        run: |
+          set -euo pipefail
+          tag="v$(jq -er .version verified/virustotal.json)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
+          file=virustotal-badge.json
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file"
+          cmp "verified/$file" "$file"
+          endpoint="repos/$GITHUB_REPOSITORY/contents/$file"
+          old=$(gh api "$endpoint?ref=release-badges" --jq .sha)
+          gh api --method PUT "$endpoint" -f branch=release-badges -f sha="$old" \
+            -f message="Publish verified VirusTotal badge from $tag" \
+            -f content="$(base64 -w 0 "$file")" --silent

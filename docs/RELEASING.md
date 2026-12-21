@@ -77,4 +77,6 @@ Verify the package name, stable version, `latest` tag, source commit and digest.
 
 Run [Publish reviewed GitHub release](https://github.com/bezata/ldiscord-mcp/actions/workflows/github-release.yml) on the same `main` commit with the original Release run ID. It compares the public npm tarball byte for byte, verifies all three asset checksums, and creates the version tag and release with individual report links, checksums and a Shields endpoint file. Existing tags stop publication. Download the published files again and verify `SHA256SUMS`.
 
+Shields cannot read the GitHub release download URL directly. After publication, the workflow compares the latest release's badge file against the scanned copy and mirrors it to the [release-badges branch](https://github.com/bezata/ldiscord-mcp/tree/release-badges). Keep this branch separate from `main`. If the mirror fails after publication, compare the two files and restore only the exact `virustotal-badge.json` from that verified release. Do not recreate the tag.
+
 Run **MCP Registry** on `main` with the same version. It verifies the release and package identity before publishing via GitHub OIDC and reading back the public record. Sync the existing Glama listing and review the Docker build and discovery results. Show a directory or scan badge only once the public destination works.

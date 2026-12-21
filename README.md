@@ -20,6 +20,8 @@ Search recent messages and draft replies using Discord desktop. Optional alerts 
 [![MCP tools](https://img.shields.io/badge/MCP_tools-18-1e88e5)](docs/tools.md#tools)
 [![MCP resources](https://img.shields.io/badge/resources-3-1e88e5)](docs/tools.md#resources)
 [![MCP prompts](https://img.shields.io/badge/prompts-3-1e88e5)](docs/tools.md#prompts)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-10b981)](https://registry.modelcontextprotocol.io/?q=io.github.bezata%2Fldiscord-mcp)
+[![VirusTotal](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbezata%2Fldiscord-mcp%2Frefs%2Fheads%2Frelease-badges%2Fvirustotal-badge.json&logo=virustotal)](https://github.com/bezata/ldiscord-mcp/releases/latest)
 [![Glama grade](https://glama.ai/mcp/servers/bezata/ldiscord-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bezata/ldiscord-mcp)
 [![Transports](https://img.shields.io/badge/transport-stdio_%2B_loopback_HTTP-334155)](docs/architecture.md)
 
@@ -307,6 +309,8 @@ Every command and setting is explained in [`docs/ENVIRONMENT.md`](docs/ENVIRONME
 ---
 
 ## Directory and troubleshooting
+
+The [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bezata%2Fldiscord-mcp/versions/latest) lists the npm package and its local startup command. The [latest release](https://github.com/bezata/ldiscord-mcp/releases/latest) includes SHA-256 checksums and individual VirusTotal reports for the npm archive, both desktop bundles and three JavaScript entry points.
 
 The [Glama listing](https://glama.ai/mcp/servers/bezata/ldiscord-mcp) shows the current public assessment. A hosted inspection can see the unconfigured catalog. It cannot read your local Discord conversations. Run setup and the server on the same computer as Discord.
 
