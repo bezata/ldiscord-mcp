@@ -28,7 +28,8 @@ jobs:
         include:
           - os: ubuntu-latest
             node: '24'
-          - os: macos-latest
+          # Keep the arm64 bundle on a versioned image, independent of latest image rollouts.
+          - os: macos-15
             node: '26'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
