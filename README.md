@@ -6,6 +6,8 @@
 
 Search recent messages and draft replies using Discord desktop. Optional alerts work with Claude Code, Gemini through Antigravity, and Dot.
 
+**English** · [한국어](docs/ko/README.md) · [日本語](docs/ja/README.md) · [简体中文](docs/zh-CN/README.md)
+
 <br />
 
 [![npm version](https://img.shields.io/npm/v/ldiscord-mcp?color=cb3837&label=npm&logo=npm)](https://www.npmjs.com/package/ldiscord-mcp)

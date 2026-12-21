@@ -1,5 +1,7 @@
 # ldiscord-mcp documentation
 
+**English** · [한국어](ko/README.md) · [日本語](ja/README.md) · [简体中文](zh-CN/README.md)
+
 [Install and choose conversations](../README.md#install) · [What works](../README.md#what-can-i-do) · [Tool catalog](tools.md)
 
 ## Start with a task
